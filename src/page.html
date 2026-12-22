@@ -19,8 +19,8 @@ nav [aria-pressed="true"]:not(#names) { background: #6d5230; color: #fff8e8; } #
 #find input { font: inherit; color: var(--ink); color-scheme: dark; background: #0d0f15; border: 1px solid var(--line); border-radius: 3px; padding: 4px 10px; inline-size: 200px; } #find input::placeholder { color: var(--soft); opacity: 1; }
 #journal { inset-block-start: 16px; inset-inline-end: 16px; inline-size: 300px; max-block-size: calc(100dvh - 110px); overflow-y: auto; padding: 10px 6px; font-size: 15px; } #journal summary { padding-inline: 10px; font-size: 18px; font-weight: 700; cursor: pointer; }
 #journal ul { list-style: none; margin: 0; padding: 0; } #journal li button { inline-size: 100%; text-align: start; padding: 5px 10px; line-height: 1.3; } #journal li button:hover { background: rgb(150 120 70 / .25); } .eExpire, .eOff, .cOff { color: var(--hot); font-weight: 700; } .eUp, .eDr, .cMore, .cFast, .cOn, .cNew { color: var(--good); }
-#journal h2 { margin: 8px 10px 2px; font-size: 14px; font-weight: 600; color: var(--soft); } #journal h2:not(:first-of-type) { padding-block-start: 8px; border-block-start: 1px solid var(--line); } #journal p { margin: 4px 10px; line-height: 1.3; } #journal .old { color: var(--hot); font-weight: 700; }
-#fog { margin: 6px 10px 2px; font-size: 14px; color: var(--soft); }
+#rated a { color: inherit; } #journal h2 { margin: 8px 10px 2px; font-size: 14px; font-weight: 600; color: var(--soft); } #journal h2:not(:first-of-type) { padding-block-start: 8px; border-block-start: 1px solid var(--line); } #journal p { margin: 4px 10px; line-height: 1.3; } #journal .old { color: var(--hot); font-weight: 700; }
+#fog, #rated { margin: 6px 10px 2px; font-size: 14px; color: var(--soft); }
 #card { inset-block-end: 80px; inset-inline-start: 20px; inline-size: min(330px, calc(100vw - 24px)); padding: 14px 18px 16px; } #card[hidden] { display: none; } #card h2 { margin: 0 30px 8px 0; font-size: 21px; overflow-wrap: anywhere; }
 dl { display: grid; gap: 4px; margin: 0 0 12px; font-size: 15px; } dl div { display: flex; justify-content: space-between; gap: 0 14px; } dt { color: var(--soft); } dt a { color: inherit; } dd { margin: 0; text-align: end; font-weight: 700; font-variant-numeric: tabular-nums; }
 .visit { display: block; padding: 8px; text-align: center; text-decoration: none; font-weight: 700; background: #6d5230; color: #fff8e8; border-radius: 3px; } #close { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; inline-size: 32px; block-size: 32px; font-size: 22px; }
@@ -42,8 +42,8 @@ dl { display: grid; gap: 4px; margin: 0 0 12px; font-size: 15px; } dl div { disp
 </head>
 <body>
 <main>
-<div id="stage"><div id="labels"></div></div><h1 class="panel" data-t="title"></h1>
-<details id="journal" class="panel" open><summary data-t="journal"></summary><h2 id="since"></h2><ul id="changes"></ul><p id="quiet"></p><h2 data-t="now"></h2><ul id="events"></ul><p id="asof"></p><p id="demo" data-t="demo" hidden></p><p id="fog"></p></details>
+<div id="stage"><div id="labels"></div></div><h1 id="title" class="panel" data-t="title"></h1>
+<details id="journal" class="panel" open><summary data-t="journal"></summary><h2 id="since"></h2><ul id="changes"></ul><p id="quiet"></p><h2 data-t="now"></h2><ul id="events"></ul><p id="asof"></p><p id="demo" data-t="demo" hidden></p><p id="rated" hidden></p><p id="fog"></p></details>
 <section id="card" class="panel" aria-labelledby="c-name" hidden><button id="close" type="button">×</button><h2 id="c-name"></h2><dl id="c-facts"></dl><a id="c-link" class="visit" target="_blank" rel="noopener" data-t="visit"></a></section>
 <nav class="panel"><form id="find" role="search" hidden><input id="find-name" type="search" list="find-all" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"><datalist id="find-all"></datalist></form><div id="sizes" role="group" aria-labelledby="size"><b id="size" data-t="size"></b></div><div><button id="whole" type="button" data-t="whole"></button><button id="names" type="button" aria-pressed="true" data-t="names"></button></div></nav>
 </main>

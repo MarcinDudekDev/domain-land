@@ -71,6 +71,6 @@ npm test
 
 The interface is in English and Polish, chosen from the browser language (`?lang=pl` forces one). Strings are in `src/strings.js`.
 
-Domain Rating is Ahrefs data under [their licence](https://ahrefs.com/legal/domain-rating-license), which asks for the linked credit shown next to the number. Keep it if you change the card.
+Domain Rating is Ahrefs data under [their licence](https://ahrefs.com/legal/domain-rating-license), which asks for the linked credit shown next to the number. Keep it if you change the card. With at least one rating the map can also size the land by it.
 
 MIT licence. Built with [three.js](https://threejs.org), also MIT.
