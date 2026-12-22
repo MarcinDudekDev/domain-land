@@ -2,6 +2,8 @@
 
 Your domains as a dark fantasy map. Each domain owns a piece of land: more visitors, more land; more pages, a bigger town; an older domain, taller trees. A slow site sits under a storm, and a domain that expires within 30 days is on fire.
 
+![The demo map with made-up domains](docs/map.webp)
+
 The coastline comes from the domain names. Every list gets its own country, the same list always gets the same one, and adding a domain to a long list only bends the shore a little.
 
 Open `map.html` in a browser to see a demo with made-up domains. There is no server, no account and no build step.
@@ -11,6 +13,8 @@ Open `map.html` in a browser to see a demo with made-up domains. There is no ser
 You need Python 3.10+ and `curl`. `whois` is used when it is installed.
 
 ```sh
+git clone https://github.com/MarcinDudekDev/domain-land.git
+cd domain-land
 cp config.example.json config.json   # then list your domains in it
 python3 refresh.py                   # measures them and writes map-data.js
 open map.html                        # xdg-open on Linux
