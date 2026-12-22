@@ -95,7 +95,7 @@ function resize() {
   const ratio = Math.min(devicePixelRatio, 1.5), a = innerWidth / innerHeight, side = phone() || low.matches ? 0 : 330; // room kept free for the journal
   let half = 1;
   Object.assign(camera, { left: -a, right: a, top: 1, bottom: -1 }); const z0 = camera.zoom; camera.zoom = 1; camera.position.copy(ORIGIN).add(EYE); camera.lookAt(ORIGIN); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
-  let [l, r, b, u] = [9, -9, 9, -9]; for (const x of [-25, 31]) for (const z of [-17, 17]) { corner.set(x, 0, z).applyMatrix4(camera.matrixWorldInverse); l = Math.min(l, corner.x); r = Math.max(r, corner.x); b = Math.min(b, corner.y); u = Math.max(u, corner.y); }
+  let [l, r, b, u] = [9, -9, 9, -9]; for (const x of land.box.slice(0, 2)) for (const z of land.box.slice(2)) { corner.set(x, 0, z).applyMatrix4(camera.matrixWorldInverse); l = Math.min(l, corner.x); r = Math.max(r, corner.x); b = Math.min(b, corner.y); u = Math.max(u, corner.y); }
   const free = [innerWidth - side, innerHeight - 90]; half = Math.max((r - l) / free[0], (u - b) / free[1]) * innerHeight / 2;
   unit = 2 * half / innerHeight; right.set(1, 0, 0).applyQuaternion(camera.quaternion); up.set(0, 1, 0).applyQuaternion(camera.quaternion);
   slide(HOME.copy(ORIGIN), (l + r) / 2 + side / 2 * unit, (b + u) / 2 - 34 * unit);

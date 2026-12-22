@@ -102,9 +102,9 @@ export function build(scene, land) {
   const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb04a').multiplyScalar(3) }), sails = new THREE.ShaderMaterial({ ...over, vertexColors: true, uniforms: live, vertexShader: 'varying vec3 vC;void main(){vC=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 vC;${HIDE}void main(){hide();gl_FragColor=vec4(pow(vC*vec3(.62,.46,.32),vec3(1./2.2)),1.);}` });
   const mesh = (geo, mat = built) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
   land.sites.forEach((s, index) => {
-    const k = new Kit(); k.base = s.y; LANDMARKS[s.landmark](k); s.burning = s.e.left !== null && s.e.left <= 30;
+    const turn = s.turn ?? 0.35, k = new Kit(); k.base = s.y; k.wet = (x, z) => { const c = Math.cos(turn), n = Math.sin(turn), wx = s.x + x * c + z * n, wz = s.z - x * n + z * c; return land.at(land.shore, wx, wz) < -0.3 && Math.abs(wx) < 28 && Math.abs(wz) < 17; }; LANDMARKS[s.landmark](k); s.burning = s.e.left !== null && s.e.left <= 30;
     if (s.burning) for (let i = 0; i < 6; i++) { const a = i * PI / 3 + 0.5, x = cos(a) * 1.4, z = sin(a) * 1.3; for (let q = 0; q < 3; q++) k.add(new THREE.CylinderGeometry(0.025, 0.03, 0.36, 5), '#33241c', x, 0.06, z, q * 1.05 + i, 0, 1.25); k.fires.push([x, 0.03, z, 0.95]); if (i % 2) k.smoke.push([x, 0.6, z, 1]); } // a domain about to expire is on fire
-    const turn = s.landmark === 'harbour' ? 0 : 0.35, m4 = new THREE.Matrix4().makeRotationY(turn).setPosition(s.x, s.y, s.z), to = (p) => new THREE.Vector3(p[0], p[1], p[2]).applyMatrix4(m4);
+    const m4 = new THREE.Matrix4().makeRotationY(turn).setPosition(s.x, s.y, s.z), to = (p) => new THREE.Vector3(p[0], p[1], p[2]).applyMatrix4(m4);
     if (k.parts.length) mesh(mergeGeometries(k.parts).applyMatrix4(m4)); if (k.lit.length) mesh(mergeGeometries(k.lit).applyMatrix4(m4), lamp).castShadow = false;
     k.fires.forEach((f) => { const p = to(f); p.y += f[3] * 0.4; fires.push({ p, s: f[3], c: [1, 0.5, 0.1], k: rand() }); }); k.smoke.forEach((p) => puffs.push({ p: to(p), dark: s.landmark === 'volcano' || p[3] }));
     if (k.portal) fires.push({ p: to(k.portal), s: 1.5, c: [0.3, 0.5, 0.9] });

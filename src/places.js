@@ -24,6 +24,8 @@ export function place(domains, ground) {
         if (gap > best) { best = gap; x = gx; z = gz; }
       }
     }
+    const empty = (gx, gz) => spots.every((s) => s[0] !== gx || s[1] !== gz);
+    [x, z] = ground.filter(([gx, gz]) => empty(gx, gz)).reduce((a, g) => ((g[0] - x) ** 2 + (g[1] - z) ** 2 < (a[0] - x) ** 2 + (a[1] - z) ** 2 ? g : a)); // never in the sea
     taken.add(landmark); spots.push([x, z]);
     return { landmark, biome, x, z };
   });

@@ -2,6 +2,8 @@
 
 Your domains as a dark fantasy map. Each domain owns a piece of land: more visitors, more land; more pages, a bigger town; an older domain, taller trees. A slow site sits under a storm, and a domain that expires within 30 days is on fire.
 
+The coastline comes from the domain names. Every list gets its own country, the same list always gets the same one, and adding a domain to a long list only bends the shore a little.
+
 Open `map.html` in a browser to see a demo with made-up domains. There is no server, no account and no build step.
 
 ## Use your own domains
@@ -22,7 +24,7 @@ A domain is a plain name, or an object with a chosen `land` and a hand-typed `ra
 
 Lands: castle, harbour, windmills, forge, tower, market, library, volcano, farm, arena, observatory, granary, wreck, stones, hall, throne, inn, pavilion, alchemist. Without one, each domain gets the next free land. Add new domains at the end of the list, so the others keep their land type.
 
-One domain is enough. Up to about 40 reads well; 60 works, but names start to hide each other and the map takes about 5 seconds to open.
+One domain is enough. Up to about 40 reads well; 60 works, but names start to hide each other and the map takes a few seconds to open.
 
 Page count, age, expiry and response time need no access to your sites. Page count comes from the sitemap. Some registries hide the expiry date; the map then shows it as unknown.
 

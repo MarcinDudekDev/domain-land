@@ -1,19 +1,12 @@
 // The flat map as plain numbers: who owns which ground, how high it is, where rivers and roads run.
+import { makeCoast } from './coast.js';
+import { clamp, fbm, noise, random, smooth } from './math.js';
 import { place } from './places.js';
 
 export const W = 601, H = 381, CELL = 0.1, X0 = -30, Z0 = -19;
-const { hypot, min, max, floor, exp, abs, sin, cos, sqrt } = Math;
-export const clamp = (v, a = 0, b = 1) => min(b, max(a, v));
-export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
-
-const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
-export function noise(x, y) {
-  const i = floor(x), j = floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
-  return mix(mix(hash(i, j), hash(i + 1, j), a), mix(hash(i, j + 1), hash(i + 1, j + 1), a), b);
-}
-export const fbm = (x, y, n = 4) => { let s = 0, a = 0.5, t = 0; for (let i = 0; i < n; i++) { s += a * noise(x, y); t += a; a /= 2; x = x * 2.03 + 17.1; y = y * 2.03 + 9.7; } return s / t; };
-export function random(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const { hypot, min, max, floor, abs, sqrt, PI } = Math;
+export { clamp, fbm, noise, random, smooth };
 
 // Ground per kind of land. hill = rolling, ridge = rock, tree = density, pine = share of conifers.
 export const BIOMES = {
@@ -27,12 +20,6 @@ export const BIOMES = {
   marsh: { base: 0.02, hill: 0.24, ridge: 0, tree: 0.3, pine: 0.1, a: '#5d6638', b: '#74713f' },
   meadow: { base: 0.45, hill: 0.6, ridge: 0, tree: 0.2, pine: 0.1, a: '#7fa04e', b: '#a2b361', flowers: 1 },
   heath: { base: 0.8, hill: 0.9, ridge: 0.5, tree: 0.15, pine: 0.6, a: '#85855a', b: '#94775c' },
-};
-
-const coastAt = (x, z) => { // above zero is land, roughly in map units from the shore
-  const west = x + 19.5 - 8 * exp(-((z - 4) ** 2) / 26) + (fbm(x * 0.13 + 3, z * 0.13) - 0.5) * 11;
-  const south = 21.5 - z - 0.16 * x + (fbm(x * 0.11, z * 0.11 + 40) - 0.5) * 9;
-  return min(west, south);
 };
 
 function dijkstra(cost, w, h, from, done) {
@@ -60,7 +47,7 @@ export function makeLand(domains, measure) {
   // Area follows the square root of the chosen number; places without that number get the smallest plot.
   const values = domains.map(measure), roots = values.map((v) => sqrt(v ?? 0)), known = values.some((v) => v !== null);
   const floorArea = max(max(...roots) * 0.1, roots.reduce((a, b) => a + b, 0) / roots.length * 0.35) || 1; // || 1: nothing known yet, so equal plots
-  const step = 0.5, pts = [];
+  const step = 0.5, pts = [], coastAt = makeCoast(domains.map((e) => e.d), -X0, -Z0);
   for (let z = Z0; z <= -Z0; z += step) for (let x = X0; x <= -X0; x += step) if (coastAt(x, z) > 0.3) pts.push([x, z]);
   const sites = place(domains, pts).map((p, i) => ({ ...p, e: domains[i], r: 0, share: max(floorArea, roots[i]), known: !known || values[i] !== null })); // fog marks the odd ones out, not a map without the number
   const world2 = (n) => n * step * step; // cells to square map units
@@ -78,6 +65,15 @@ export function makeLand(domains, measure) {
       s.r += (want - n) * step * step * 0.22;
       if (n) { s.x += (sx / n - s.x) * 0.25; s.z += (sz / n - s.z) * 0.25; s.area = n / pts.length; s.reach = Math.sqrt(world2(n) / Math.PI); }
     });
+  }
+
+  for (const [i, s] of sites.entries()) if (coastAt(s.x, s.z) < 1.8) { // the middle of a bent land can be water: build on its nearest good ground
+    let best = Infinity, spot = null;
+    for (const [x, z] of pts) {
+      const d = hypot(x - s.x, z - s.z) + 6 * max(0, 1.8 - coastAt(x, z));
+      if (d < best && sites.every((o, j) => j === i || (x - s.x) ** 2 + (z - s.z) ** 2 - s.r <= (x - o.x) ** 2 + (z - o.z) ** 2 - o.r)) { best = d; spot = [x, z]; }
+    }
+    s.home = spot;
   }
 
   const owner = new Uint8Array(W * H), edge = new Float32Array(W * H), height = new Float32Array(W * H), shore = new Float32Array(W * H);
@@ -101,27 +97,39 @@ export function makeLand(domains, measure) {
   }
   const at = (field, x, z) => field[clamp(Math.round((z - Z0) / CELL), 0, H - 1) * W + clamp(Math.round((x - X0) / CELL), 0, W - 1)];
 
-  for (const port of sites.filter((s) => s.landmark === 'harbour')) { // the harbour town moves down to its shore, its piers face west
-  let bestPort = Infinity;
-  for (let k = 0; k < W * H; k += 3) if (sites[owner[k]] === port && shore[k] > 0.7 && shore[k] < 1) {
-    const x = X0 + (k % W) * CELL, z = Z0 + ((k / W) | 0) * CELL, d = hypot(x - port.x, z - port.z);
-    if (d < bestPort && at(shore, x - 1.6, z) < 0) { bestPort = d; port.px = x; port.pz = z; }
-  }
-  if (port.px !== undefined) { port.x = port.px; port.z = port.pz; } else port.landmark = 'market'; // no sea on this land, so no ships
+  for (const s of sites) if (s.home) [s.x, s.z] = s.home; // only now: the borders above belong to the old middle
+
+  for (const port of sites.filter((s) => s.landmark === 'harbour')) { // the harbour town moves down to its shore and turns its piers to the open sea
+    let best = Infinity, spot = null;
+    for (let k = 0; k < W * H; k += 3) if (sites[owner[k]] === port && shore[k] > 0.7 && shore[k] < 1) {
+      const x = X0 + (k % W) * CELL, z = Z0 + ((k / W) | 0) * CELL;
+      for (const turn of [0, PI / 2, PI, -PI / 2]) {
+        const dx = -Math.cos(turn), dz = Math.sin(turn), far = [1.6, 3, 4.5].filter((r) => abs(x + dx * r) < -X0 - 1 && abs(z + dz * r) < -Z0 - 1 && at(shore, x + dx * r, z + dz * r) < 0).length;
+        const d = hypot(x - port.x, z - port.z) + (3 - far) * 6 + 4 * max(0, 5 - min(-X0 - abs(x), -Z0 - abs(z))); // the edge of the map is dark
+        if (far && at(shore, x + dx * 1.6, z + dz * 1.6) < 0 && d < best) { best = d; spot = { x, z, turn }; }
+      }
+    }
+    if (spot) Object.assign(port, spot); else port.landmark = 'market'; // no sea on this land, so no ships
   }
 
   // Rivers and roads are found on a coarse grid. Rivers like borders and low ground, roads avoid climbing.
   const S = 4, cw = floor((W - 1) / S) + 1, ch = floor((H - 1) / S) + 1, cell = (x, z) => clamp(Math.round((z - Z0) / CELL / S), 0, ch - 1) * cw + clamp(Math.round((x - X0) / CELL / S), 0, cw - 1);
   const world = (c) => [X0 + (c % cw) * CELL * S, Z0 + ((c / cw) | 0) * CELL * S];
   const pick = (f) => Float32Array.from({ length: cw * ch }, (_, c) => { const [x, z] = world(c); return f(x, z); });
-  const draw = (field, path, reach) => { let p = path.map(world); for (let i = 0; i < 3; i++) p = chaikin(p); for (const [x, z] of p) {
+  const draw = (field, path, reach, spring = 0) => { let p = path.map(world); for (let i = 0; i < 3; i++) p = chaikin(p); for (const [n0, [x, z]] of p.entries()) {
+    const thin = spring * max(0, 1 - n0 / (p.length * 0.3)); // a river starts as a trickle
     const ci = (x - X0) / CELL, cj = (z - Z0) / CELL, n = reach / CELL;
-    for (let j = max(0, floor(cj - n)); j <= min(H - 1, cj + n); j++) for (let i = max(0, floor(ci - n)); i <= min(W - 1, ci + n); i++) { const d = hypot(i - ci, j - cj) * CELL, k = j * W + i; if (d < field[k]) field[k] = d; }
+    for (let j = max(0, floor(cj - n)); j <= min(H - 1, cj + n); j++) for (let i = max(0, floor(ci - n)); i <= min(W - 1, ci + n); i++) { const d = hypot(i - ci, j - cj) * CELL + thin, k = j * W + i; if (d < field[k]) field[k] = d; }
   } return p; };
   const siteGap = (x, z) => min(...sites.map((s) => hypot(x - s.x, z - s.z)));
   const wet = pick((x, z) => 0.3 + min(3, at(edge, x, z)) * 1.4 + max(0, at(height, x, z)) * 0.8 + (siteGap(x, z) < 2.4 ? 14 : 0) + noise(x * 0.8, z * 0.8) * 1.6);
   const isSea = (c) => { const [x, z] = world(c); return at(shore, x, z) < -0.6; };
-  for (const [x, z] of [[14, -17], [28, -1]]) { const path = dijkstra(wet, cw, ch, cell(x, z), (c) => isSea(c) || at(river, ...world(c)) < 0.3); draw(river, path, 2.2); }
+  const inland = pts.filter(([x, z]) => coastAt(x, z) > 3.5 && siteGap(x, z) > 2.6), springs = []; // two springs, far from the sea and from each other
+  for (let i = 0; i < 2 && inland.length; i++) {
+    const worth = ([x, z]) => coastAt(x, z) + (i ? min(16, hypot(x - springs[0][0], z - springs[0][1])) : 0);
+    springs.push(inland.reduce((a, b) => (worth(b) > worth(a) ? b : a)));
+  }
+  for (const [x, z] of springs) { const path = dijkstra(wet, cw, ch, cell(x, z), (c) => isSea(c) || at(river, ...world(c)) < 0.3); draw(river, path, 2.2, 0.6); }
   for (let k = 0; k < W * H; k++) if (river[k] < 2.2 && shore[k] > -0.6) height[k] = mix(-0.34, height[k], smooth(0.22, 1.9, river[k] + (noise(k % W * 0.09, (k / W | 0) * 0.09) - 0.5) * 0.3));
 
   for (const s of sites) { // level building ground
@@ -143,5 +151,6 @@ export function makeLand(domains, measure) {
     path.forEach((c) => { climb[c] *= 0.5; }); // later roads join earlier ones
     linked.push(b); left.splice(left.indexOf(b), 1);
   }
-  return { sites, owner, edge, height, shore, river, road, mixes, at };
+  const box = pts.reduce((b, [x, z]) => [min(b[0], x), max(b[1], x), min(b[2], z), max(b[3], z)], [Infinity, -Infinity, Infinity, -Infinity]); // for the camera
+  return { sites, box, owner, edge, height, shore, river, road, mixes, at };
 }
