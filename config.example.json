@@ -1,0 +1,8 @@
+{
+  "domains": [
+    "example.com",
+    { "domain": "example.org", "land": "windmills" },
+    { "domain": "example.net", "land": "library", "rating": 42 }
+  ],
+  "analytics": { "type": "none" }
+}

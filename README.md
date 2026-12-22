@@ -1,0 +1,68 @@
+# Domain Land
+
+Your domains as a dark fantasy map. Each domain owns a piece of land: more visitors, more land; more pages, a bigger town; an older domain, taller trees. A slow site sits under a storm, and a domain that expires within 30 days is on fire.
+
+Open `map.html` in a browser to see a demo with made-up domains. There is no server, no account and no build step.
+
+## Use your own domains
+
+You need Python 3.10+ and `curl`. `whois` is used when it is installed.
+
+```sh
+cp config.example.json config.json   # then list your domains in it
+python3 refresh.py                   # measures them and writes map-data.js
+open map.html                        # xdg-open on Linux
+```
+
+A domain is a plain name, or an object with a chosen `land` and a hand-typed `rating` (Domain Rating):
+
+```json
+{ "domain": "example.org", "land": "windmills", "rating": 42 }
+```
+
+Lands: castle, harbour, windmills, forge, tower, market, library, volcano, farm, arena, observatory, granary, wreck, stones, hall, throne, inn, pavilion, alchemist. Without one, each domain gets the next free land. Add new domains at the end of the list, so the others keep their land type.
+
+One domain is enough. Up to about 40 reads well; 60 works, but names start to hide each other and the map takes about 5 seconds to open.
+
+Page count, age, expiry and response time need no access to your sites. Page count comes from the sitemap. Some registries hide the expiry date; the map then shows it as unknown.
+
+## Visitors (optional)
+
+Set `analytics` in `config.json`. Keys and passwords go in environment variables, never in the file.
+
+| Service | `analytics` | Environment variable |
+|---|---|---|
+| None | `{ "type": "none" }` | |
+| Umami, self-hosted | `{ "type": "umami", "url": "https://stats.example.com", "username": "admin" }` | `UMAMI_PASSWORD` |
+| Umami Cloud | `{ "type": "umami" }` | `UMAMI_API_KEY` |
+| Plausible | `{ "type": "plausible", "sites": ["example.com"] }` | `PLAUSIBLE_API_KEY` |
+
+For Plausible, `sites` lists the domains it tracks; leave it out when it tracks all of them. Add `url` for a self-hosted one. Without analytics, land size follows the page count.
+
+Tested against a live self-hosted Umami. Umami Cloud and Plausible are tested only against a fake server so far.
+
+## Refresh it daily
+
+The journal shows what changed since your last visit, so run `refresh.py` once a day, for example with cron:
+
+```
+30 8 * * * cd /path/to/domain-land && UMAMI_PASSWORD=... python3 refresh.py
+```
+
+If a refresh fails, the old numbers stay and the map says how old they are. The last 400 days are kept in `map-data.js`.
+
+## Before you put it online
+
+`map.html` and `map-data.js` are static files, so any host works. But `map-data.js` holds your full domain list, visitor numbers and expiry dates in plain text. Put it behind a password unless you want all of that public.
+
+## Change the map
+
+```sh
+npm install
+npm run build   # src/ -> map.html
+npm test
+```
+
+The interface is in English and Polish, chosen from the browser language (`?lang=pl` forces one). Strings are in `src/strings.js`.
+
+MIT licence. Built with [three.js](https://threejs.org), also MIT.
