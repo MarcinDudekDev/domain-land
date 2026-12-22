@@ -5,7 +5,8 @@ import demo from './demo.js';
 
 export const data = globalThis.DOMAIN_LAND ?? demo;
 export const history = data.days;
-const KEY = data.demo ? 'domain-land-demo' : 'domain-land-visit', today = new Date().toISOString();
+// The path is part of the key: pages opened from disk share one storage, so two maps would mix up their visits.
+const KEY = `domain-land-visit:${data.demo ? 'demo' : globalThis.location?.pathname}`, today = new Date().toISOString();
 
 // Reloading, or changing the land size, must not wipe the news: the comparison moves on only when a newer day arrives.
 export function lastVisit(newest) {
