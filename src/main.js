@@ -59,6 +59,7 @@ const foggy = domains.filter((e) => e.visitors === null).length; $('fog').hidden
 if (data.title) document.title = $('title').textContent = data.title;
 // The Domain Rating licence asks for this exact credit, as a link, wherever the number is shown. Made-up ratings must not carry it.
 const credit = () => (data.madeUp ? t('fake') : Object.assign(document.createElement('a'), { textContent: t('dr'), href: 'https://ahrefs.com/', target: '_blank', rel: 'noopener' }));
+$('journal').hidden = !!data.still; // a map without daily numbers has no news
 $('rated').hidden = by !== 'rating'; $('rated').append(credit());
 if (phone() || low.matches) $('journal').open = false;
 for (const m of [tall, low]) m.addEventListener('change', () => { if (m.matches) $('journal').open = false; });
@@ -110,7 +111,7 @@ addEventListener('pointercancel', () => { fingers = 0; down = null; });
 $('stage').addEventListener('pointerup', (e) => { fingers = 0; if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; if (down[2]) { select(down[2].s); return; } ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera); if (ray.ray.intersectPlane(plane, hit) && land.at(land.shore, hit.x, hit.z) > 0 && Math.abs(hit.x) < -land.grid.X0 && Math.abs(hit.z) < -land.grid.Z0) select(land.sites[land.at(land.owner, hit.x, hit.z)]); });
 
 function resize() {
-  const ratio = Math.min(devicePixelRatio, 1.5), a = innerWidth / innerHeight, side = phone() || low.matches ? 0 : 330; // room kept free for the journal
+  const ratio = Math.min(devicePixelRatio, 1.5), a = innerWidth / innerHeight, side = phone() || low.matches || data.still ? 0 : 330; // room kept free for the journal
   let half = 1;
   Object.assign(camera, { left: -a, right: a, top: 1, bottom: -1 }); const z0 = camera.zoom; camera.zoom = 1; camera.position.copy(ORIGIN).add(EYE); camera.lookAt(ORIGIN); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
   let [l, r, b, u] = [9, -9, 9, -9]; for (const x of land.box.slice(0, 2)) for (const z of land.box.slice(2)) { corner.set(x, 0, z).applyMatrix4(camera.matrixWorldInverse); l = Math.min(l, corner.x); r = Math.max(r, corner.x); b = Math.min(b, corner.y); u = Math.max(u, corner.y); }
@@ -118,7 +119,8 @@ function resize() {
   unit = 2 * half / innerHeight; right.set(1, 0, 0).applyQuaternion(camera.quaternion); up.set(0, 1, 0).applyQuaternion(camera.quaternion);
   slide(HOME.copy(ORIGIN), (l + r) / 2 + side / 2 * unit, (b + u) / 2 - 34 * unit);
   START.zoom = phone() ? THREE.MathUtils.clamp(0.95 * free[1] * unit / (u - b), 1, 3.4) : 1; if (phone()) slide(START.to.copy(ORIGIN), (l + r) / 2, (b + u) / 2 - 24 * unit / START.zoom); else START.to.copy(HOME); // a phone starts close enough to read, on the middle of the land
-  if (scale > 1) { START.zoom *= scale; const s = labels.reduce((a, b) => (b.v > a.v ? b : a)).s; slide(START.to.set(s.x, s.y, s.z), side / 2 * unit / START.zoom, 0); } // a big map starts as close as a normal one, on its biggest place
+  if (scale > 1) { START.zoom *= scale; const s = labels.reduce((a, b) => (b.v > a.v ? b : a)).s; const px = unit / START.zoom, v = new THREE.Vector3(s.x, s.y, s.z), inside = (at, lo, hi, half) => (lo + half > hi - half ? (lo + hi) / 2 : THREE.MathUtils.clamp(at, lo + half, hi - half));
+    slide(START.to.copy(ORIGIN), inside(v.dot(right), l, r, free[0] / 2 * px) + side / 2 * px, inside(v.dot(up), b, u, free[1] / 2 * px)); } // a big map starts as close as a normal one, near its biggest place but filled with land
   camera.zoom = z0; if (!chosen && !touched) { controls.target.copy(START.to); camera.zoom = START.zoom; } camera.position.copy(controls.target).add(EYE);
   Object.assign(camera, { left: -half * a, right: half * a, top: half, bottom: -half }); camera.updateProjectionMatrix();
   renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight); look.size(innerWidth, innerHeight, ratio); labels.forEach((l) => { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }); moved = true; wake();
