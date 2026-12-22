@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
+import { find } from './find.js';
 import { makeLand } from './layout.js';
 import { build, terrain, water } from './world.js';
 import { makeLook } from './look.js';
@@ -70,8 +71,9 @@ function select(s) {
   chosen = s; $('card').hidden = !s; document.documentElement.toggleAttribute('data-card', !!s); moved = true; wake(); if (!s) return;
   const e = s.e, num = (v) => (v === null || v === undefined ? t('none') : v.toLocaleString(locale)), c = change(e);
   $('c-name').textContent = e.d; $('c-link').href = `https://${e.d}`;
+  // The Domain Rating licence asks for this exact credit, as a link, wherever the number is shown.
   const facts = [...(tracked ? [['month', num(e.visitors) + (c === null ? '' : ` (${c > 0 ? '+' : '−'}${Math.abs(c)}%)`)], ['prev', num(e.before)]] : []), ['pages', num(e.pages)], ['resp', e.ttfb === null ? t('none') : t('ms', { n: e.ttfb })], ...(e.rating === null ? [] : [['dr', num(e.rating)]]), ['created', e.created ? date(e.created) : t('none')], ['expires', e.expires ? date(e.expires) : t('none')], ['area', `${(s.area * 100).toLocaleString(locale, { maximumFractionDigits: 1 })}%`]];
-  $('c-facts').replaceChildren(...facts.map(([k, v]) => { const row = document.createElement('div'); row.append(Object.assign(document.createElement('dt'), { textContent: t(k) }), Object.assign(document.createElement('dd'), { textContent: v })); return row; }));
+  $('c-facts').replaceChildren(...facts.map(([k, v]) => { const row = document.createElement('div'); const name = document.createElement('dt'); name.append(k === 'dr' ? Object.assign(document.createElement('a'), { textContent: t(k), href: 'https://ahrefs.com/', target: '_blank', rel: 'noopener' }) : t(k)); row.append(name, Object.assign(document.createElement('dd'), { textContent: v })); return row; }));
   $('close').focus({ preventScroll: true });
   const close = 3.6 * scale, px = unit / close, aside = phone() ? [0, -($('card').offsetHeight - 60) / 2 * px] : tight() ? [-$('card').getBoundingClientRect().right / 2 * px, 0] : [0, 0]; // centre it in the space the card leaves free
   fly(slide(new THREE.Vector3(s.x, s.y, s.z), ...aside), close);
@@ -79,9 +81,21 @@ function select(s) {
 const whole = () => { select(null); fly(HOME, 1); }, home = () => { select(null); fly(START.to, START.zoom); };
 $('close').onclick = () => (phone() ? select(null) : home()); $('whole').onclick = whole; $('names').onclick = () => { names = !names; $('names').setAttribute('aria-pressed', names); drawLabels(); };
 $('journal').ontoggle = () => { moved = true; wake(); };
+if (scale > 1) { // on a map bigger than the screen a place has to be found first
+  const box = $('find-name'), names = domains.map((e) => e.d), go = () => {
+    const d = find(names, box.value);
+    if (d) { box.value = ''; select(land.sites.find((s) => s.e.d === d)); } else if (box.value.trim()) { box.setCustomValidity(t('lost', { q: box.value.trim() })); box.reportValidity(); }
+  };
+  $('find').hidden = false; box.placeholder = t('find'); box.setAttribute('aria-label', t('find'));
+  $('find-all').append(...[...names].sort().map((d) => Object.assign(document.createElement('option'), { value: d })));
+  $('find').onsubmit = (e) => { e.preventDefault(); go(); };
+  box.oninput = (e) => { box.setCustomValidity(''); if ((!e.inputType || e.inputType === 'insertReplacementText') && names.includes(box.value)) go(); }; // a suggestion was picked, not typed
+  box.onkeydown = (e) => { if (e.key === 'Enter') { box.setCustomValidity(''); e.preventDefault(); go(); } }; // an old warning would block the form
+}
 const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') { home(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target === $('find-name')) return; // typing a name must not move the map
+  if (e.key === 'Escape') { home(); return; }
   const go = KEYS[e.key], by2 = '+='.includes(e.key) ? 1.3 : e.key === '-' ? 1 / 1.3 : 1; if (!go && by2 === 1) return;
   const to = (flight?.to ?? controls.target).clone(), zoom = THREE.MathUtils.clamp((flight?.zoom ?? camera.zoom) * by2, controls.minZoom, controls.maxZoom); e.preventDefault(); touched = true;
   if (go) slide(to, go[0] * 110 * unit / zoom, go[1] * 110 * unit / zoom); fly(to.clampLength(0, 40 * scale), zoom);

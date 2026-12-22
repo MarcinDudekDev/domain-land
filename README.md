@@ -24,7 +24,7 @@ A domain is a plain name, or an object with a chosen `land` and a hand-typed `ra
 
 Lands: castle, harbour, windmills, forge, tower, market, library, volcano, farm, arena, observatory, granary, wreck, stones, hall, throne, inn, pavilion, alchemist. Without one, each domain gets the next free land. Add new domains at the end of the list, so the others keep their land type.
 
-One domain is enough. Up to about 20 fit on one screen. With more, the map grows so that every place keeps its room: it opens on your biggest site, and you drag or use the arrow keys to travel. **Whole map** shows everything at once. Tested up to 300 domains.
+One domain is enough. Up to about 20 fit on one screen. With more, the map grows so that every place keeps its room: it opens on your biggest site, and you drag or use the arrow keys to travel. **Whole map** shows everything at once, and a search box finds a domain by any part of its name. Tested up to 300 domains.
 
 Page count, age, expiry and response time need no access to your sites. Page count comes from the sitemap. Some registries hide the expiry date; the map then shows it as unknown.
 
@@ -66,5 +66,7 @@ npm test
 ```
 
 The interface is in English and Polish, chosen from the browser language (`?lang=pl` forces one). Strings are in `src/strings.js`.
+
+Domain Rating is Ahrefs data under [their licence](https://ahrefs.com/legal/domain-rating-license), which asks for the linked credit shown next to the number. Keep it if you change the card.
 
 MIT licence. Built with [three.js](https://threejs.org), also MIT.
