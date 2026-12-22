@@ -2,7 +2,7 @@
 """Measure the domains in config.json and add today's numbers to map-data.js, which map.html reads.
 
 Run it once a day. A second run on the same day replaces that day's numbers. Pages, dates and
-expiry that could not be read keep their last known value. If no site answers, or the analytics
+lands that could not be read keep their last known value. If no site answers, or the analytics
 service fails, nothing is written and the exit code is 1.
 
 Needs Python 3.10+ and curl. Uses whois when it is installed, otherwise the RDAP web service.
@@ -22,6 +22,8 @@ import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+import lands
 
 HERE = Path(__file__).resolve().parent
 HEAD = "window.DOMAIN_LAND="
@@ -120,6 +122,16 @@ def pages(domain):
     return None
 
 
+def home(domain):
+    """(land, the words that decided) from the homepage; (None, []) when it does not answer."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"https://{domain}", headers={"User-Agent": UA}), timeout=20) as r:
+            page, host = r.read(800_000), urllib.parse.urlparse(r.url).hostname or ""
+    except (OSError, ValueError):
+        return None, []
+    return lands.choose(domain, page.decode("utf8", "ignore"), not (host == domain or host.endswith("." + domain)))
+
+
 def dates(domain):
     """(created, expires) as ISO dates, from whois or else the registry's RDAP service."""
     out = ""
@@ -206,7 +218,7 @@ def main():
     except (OSError, ValueError, KeyError) as e:  # an old map is better than wrong numbers under today's date
         sys.exit(f"{today}: {analytics['type']} failed, nothing written: {e!r}")
     with cf.ThreadPoolExecutor(6) as pool:
-        speed, size, when = (dict(zip(names, pool.map(f, names))) for f in (response, pages, dates))
+        speed, size, when, looks = (dict(zip(names, pool.map(f, names))) for f in (response, pages, dates, home))
     if not any(up for up, _ in speed.values()):
         sys.exit(f"{today}: no site answered, so the fault is probably here; nothing written")
 
@@ -214,7 +226,9 @@ def main():
     for r in domains:
         d = r["domain"]
         old, (now, before) = last.get(d, {}), seen.get(d, (None, None))
-        rows[d] = {"up": speed[d][0], "ttfb": speed[d][1], "visitors": now, "before": before, "rating": r.get("rating"),
+        # A land stays once the site has said what it is about, so the map does not change under its owner.
+        land, why = (old["land"], old["why"]) if old.get("why") else looks[d] if looks[d][0] else (old.get("land"), [])
+        rows[d] = {"land": land, "why": why, "up": speed[d][0], "ttfb": speed[d][1], "visitors": now, "before": before, "rating": r.get("rating"),
                    "pages": old.get("pages") if size[d] is None else size[d],
                    "created": when[d][0] or old.get("created"), "expires": when[d][1] or old.get("expires")}
     save(args.out, domains, [x for x in days if x["day"] != today] + [{"day": today, "domains": rows}])

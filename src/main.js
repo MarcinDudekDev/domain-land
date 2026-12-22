@@ -9,7 +9,7 @@ import { date, locale, t, tn } from './strings.js';
 
 const $ = (id) => document.getElementById(id), DAY = 86400000, query = new URLSearchParams(location.search), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const latest = history.at(-1), EMPTY = { up: true, visitors: null, before: null, pages: null, created: null, expires: null, ttfb: null, rating: null };
-const domains = data.domains.map((e) => ({ ...EMPTY, ...latest.domains[e.domain], d: e.domain, land: e.land })).map((e) => ({ ...e, age: e.created ? (Date.now() - Date.parse(e.created)) / DAY / 365.25 : null, left: e.expires ? Math.ceil((Date.parse(e.expires) - Date.now()) / DAY) : null }));
+const domains = data.domains.map((e) => ({ ...EMPTY, ...latest.domains[e.domain], d: e.domain, land: e.land ?? latest.domains[e.domain]?.land, why: e.land ? [] : latest.domains[e.domain]?.why ?? [] })).map((e) => ({ ...e, age: e.created ? (Date.now() - Date.parse(e.created)) / DAY / 365.25 : null, left: e.expires ? Math.ceil((Date.parse(e.expires) - Date.now()) / DAY) : null }));
 const MEASURES = { visitors: (e) => e.visitors, pages: (e) => e.pages, age: (e) => e.age };
 const tracked = domains.some((e) => e.visitors !== null), usable = Object.keys(MEASURES).filter((k) => k !== 'visitors' || tracked);
 const by = usable.includes(query.get('by')) ? query.get('by') : usable.find((k) => domains.some((e) => MEASURES[k](e))) ?? usable[0];
@@ -72,7 +72,7 @@ function select(s) {
   const e = s.e, num = (v) => (v === null || v === undefined ? t('none') : v.toLocaleString(locale)), c = change(e);
   $('c-name').textContent = e.d; $('c-link').href = `https://${e.d}`;
   // The Domain Rating licence asks for this exact credit, as a link, wherever the number is shown.
-  const facts = [...(tracked ? [['month', num(e.visitors) + (c === null ? '' : ` (${c > 0 ? '+' : '−'}${Math.abs(c)}%)`)], ['prev', num(e.before)]] : []), ['pages', num(e.pages)], ['resp', e.ttfb === null ? t('none') : t('ms', { n: e.ttfb })], ...(e.rating === null ? [] : [['dr', num(e.rating)]]), ['created', e.created ? date(e.created) : t('none')], ['expires', e.expires ? date(e.expires) : t('none')], ['area', `${(s.area * 100).toLocaleString(locale, { maximumFractionDigits: 1 })}%`]];
+  const facts = [...(tracked ? [['month', num(e.visitors) + (c === null ? '' : ` (${c > 0 ? '+' : '−'}${Math.abs(c)}%)`)], ['prev', num(e.before)]] : []), ['pages', num(e.pages)], ['resp', e.ttfb === null ? t('none') : t('ms', { n: e.ttfb })], ...(e.rating === null ? [] : [['dr', num(e.rating)]]), ['created', e.created ? date(e.created) : t('none')], ['expires', e.expires ? date(e.expires) : t('none')], ['land', t(s.landmark) + (e.why.length && s.landmark === e.land ? ` (${e.why.join(', ')})` : '')], ['area', `${(s.area * 100).toLocaleString(locale, { maximumFractionDigits: 1 })}%`]];
   $('c-facts').replaceChildren(...facts.map(([k, v]) => { const row = document.createElement('div'); const name = document.createElement('dt'); name.append(k === 'dr' ? Object.assign(document.createElement('a'), { textContent: t(k), href: 'https://ahrefs.com/', target: '_blank', rel: 'noopener' }) : t(k)); row.append(name, Object.assign(document.createElement('dd'), { textContent: v })); return row; }));
   $('close').focus({ preventScroll: true });
   const close = 3.6 * scale, px = unit / close, aside = phone() ? [0, -($('card').offsetHeight - 60) / 2 * px] : tight() ? [-$('card').getBoundingClientRect().right / 2 * px, 0] : [0, 0]; // centre it in the space the card leaves free

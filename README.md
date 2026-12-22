@@ -1,6 +1,6 @@
 # Domain Land
 
-Your domains as a dark fantasy map. Each domain owns a piece of land: more visitors, more land; more pages, a bigger town; an older domain, taller trees. A slow site sits under a storm, and a domain that expires within 30 days is on fire.
+Your domains as a dark fantasy map. Each domain owns a piece of land that suits what the site is about: a shop gets a market, a blog a library, a developer tool a forge. More visitors, more land; more pages, a bigger town; an older domain, taller trees. A slow site sits under a storm, and a domain that expires within 30 days is on fire.
 
 ![The demo map with made-up domains](docs/map.webp)
 
@@ -26,7 +26,7 @@ A domain is a plain name, or an object with a chosen `land` and a hand-typed `ra
 { "domain": "example.org", "land": "windmills", "rating": 42 }
 ```
 
-Lands: castle, harbour, windmills, forge, tower, market, library, volcano, farm, arena, observatory, granary, wreck, stones, hall, throne, inn, pavilion, alchemist. Without one, each domain gets the next free land. Add new domains at the end of the list, so the others keep their land type.
+Lands: castle, harbour, windmills, forge, tower, market, library, volcano, farm, arena, observatory, granary, wreck, stones, hall, throne, inn, pavilion, alchemist. Without one, `refresh.py` reads the homepage and picks the land from its words, in English or Polish; the card on the map shows which words decided. A site that says nothing clear gets a plain land, and one that redirects elsewhere gets a stone portal. The choice stays the same on later refreshes. The word lists are in `lands.py`.
 
 One domain is enough. Up to about 20 fit on one screen. With more, the map grows so that every place keeps its room: it opens on your biggest site, and you drag or use the arrow keys to travel. **Whole map** shows everything at once, and a search box finds a domain by any part of its name. Tested up to 300 domains.
 

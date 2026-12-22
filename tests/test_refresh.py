@@ -50,10 +50,10 @@ class Refresh(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
         self.url = f"http://127.0.0.1:{self.server.server_port}"
 
-    def run_it(self, config, speed=(True, 100), size=5, when=("2020-01-01", "2030-01-01"), **env):
+    def run_it(self, config, speed=(True, 100), size=5, when=("2020-01-01", "2030-01-01"), look=("inn", ["menu"]), **env):
         (self.dir / "c.json").write_text(json.dumps(config) if isinstance(config, dict) else config)
         out = self.dir / "map-data.js"
-        with mock.patch.multiple(refresh, response=lambda d: speed, pages=lambda d: size, dates=lambda d: when), mock.patch.dict(os.environ, env), \
+        with mock.patch.multiple(refresh, response=lambda d: speed, pages=lambda d: size, dates=lambda d: when, home=lambda d: look), mock.patch.dict(os.environ, env), \
                 mock.patch.object(sys, "argv", ["refresh.py", "--config", str(self.dir / "c.json"), "--out", str(out)]), contextlib.redirect_stdout(io.StringIO()):
             refresh.main()
         return refresh.load(out)
@@ -63,6 +63,14 @@ class Refresh(unittest.TestCase):
         days = self.run_it({"domains": ["a.example"]}, size=None, when=(None, None))
         self.assertEqual(len(days), 1)
         self.assertEqual([days[0]["domains"]["a.example"][k] for k in ("pages", "created", "expires", "visitors")], [5, "2020-01-01", "2030-01-01", None])
+
+    def test_a_land_stays_once_the_site_has_said_what_it_is(self):
+        land = lambda days: days[-1]["domains"]["a.example"]["land"]
+        config = {"domains": ["a.example"]}
+        self.assertEqual(land(self.run_it(config, look=("farm", []))), "farm")  # only a guess, so it may change
+        self.assertEqual(land(self.run_it(config, look=("inn", ["menu"]))), "inn")
+        self.assertEqual(land(self.run_it(config, look=("market", ["shop"]))), "inn")
+        self.assertEqual(land(self.run_it(config, look=(None, []))), "inn")
 
     def test_umami_and_plausible(self):
         both = {"domains": ["a.example", "b.example"]}

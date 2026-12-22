@@ -1,4 +1,5 @@
-// Which land each domain gets, and where on the map it starts. A list only ever grows at its end
+// Which land each domain gets, and where on the map it starts. refresh.py picks the land from the site's
+// homepage (lands.py) or config.json names it; only a domain with neither gets the next free one here. A list only ever grows at its end
 // without moving the places before it, so the map stays familiar.
 export const LANDS = { // landmark: ground, first guess of its position
   castle: ['meadow', 1, 3], harbour: ['coast', -11, 3], windmills: ['highland', 5, -9], forge: ['plains', 12, 0], tower: ['woods', -3, -11],

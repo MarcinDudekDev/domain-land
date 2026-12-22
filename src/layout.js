@@ -59,19 +59,27 @@ export function makeLand(domains, measure) {
   const step = 0.5 * min(2, scale), pts = [], coastAt = makeCoast(domains.map((e) => e.d), -X0, -Z0, scale);
   for (let z = Z0; z <= -Z0; z += step) for (let x = X0; x <= -X0; x += step) if (coastAt(x, z) > 0.3) pts.push([x, z]);
   const sites = place(domains, pts, scale).map((p, i) => ({ ...p, e: domains[i], r: 0, share: shares[i], known: !known || values[i] !== null })); // fog marks the odd ones out, not a map without the number
+  const sea = (x, z) => abs(x) < -X0 - 1 && abs(z) < -Z0 - 1 && coastAt(x, z) < 0;
+  const open = sites.some((s) => s.landmark === 'harbour') ? new Set(pts.filter(([x, z]) => coastAt(x, z) < 1 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => [1.6, 3, 4.5].every((r) => sea(x + dx * r, z + dz * r))))) : new Set(); // shore with open sea in front
   const world2 = (n) => n * step * step; // cells to square map units
 
   for (let round = 0; round < 140; round++) { // grow or shrink each region until its area is right
-    const sum = sites.map(() => [0, 0, 0]);
-    for (const [x, z] of pts) {
+    const sum = sites.map(() => [0, 0, 0, 0]);
+    for (const p of pts) {
+      const [x, z] = p;
       let best = Infinity, who = 0;
       for (let i = 0; i < sites.length; i++) { const s = sites[i], d = (x - s.x) ** 2 + (z - s.z) ** 2 - s.r; if (d < best) { best = d; who = i; } }
-      sum[who][0]++; sum[who][1] += x; sum[who][2] += z;
+      sum[who][0]++; sum[who][1] += x; sum[who][2] += z; if (open.has(p)) sum[who][3]++;
     }
     sites.forEach((s, i) => {
       const [n, sx, sz] = sum[i], want = (s.share / total) * pts.length;
       s.r += (want - n) * step * step * 0.22;
-      if (n) { s.x += (sx / n - s.x) * 0.25; s.z += (sz / n - s.z) * 0.25; s.area = n / pts.length; s.reach = Math.sqrt(world2(n) / Math.PI); }
+      let mx = n && sx / n, mz = n && sz / n;
+      if (s.landmark === 'harbour' && open.size && sum[i][3] < 6) { // a harbour that lost its shore heads back to the sea
+        let best = Infinity;
+        for (const [x, z] of open) { const d = (x - s.x) ** 2 + (z - s.z) ** 2; if (d < best) { best = d; mx = x; mz = z; } }
+      }
+      if (n) { s.x += (mx - s.x) * 0.25; s.z += (mz - s.z) * 0.25; s.area = n / pts.length; s.reach = Math.sqrt(world2(n) / Math.PI); }
     });
   }
 
