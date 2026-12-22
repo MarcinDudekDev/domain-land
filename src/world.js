@@ -1,7 +1,7 @@
 // Turns the numbers from layout.js into terrain, trees, towns, landmarks and water.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BIOMES, CELL, H, W, X0, Z0, clamp, fbm, noise, random, smooth } from './layout.js';
+import { BIOMES, clamp, fbm, noise, random, smooth } from './layout.js';
 import { Kit, LANDMARKS, cottage } from './buildings.js';
 import { NOISE } from './noise.js';
 import { built, leafy, paint, rgb } from './paint.js';
@@ -12,6 +12,7 @@ const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 
 const SAND = rgb('#c9b684'), ROCK = rgb('#7d766a'), SNOW = rgb('#e8ecef'), DIRT = rgb('#c2a878'), BED = rgb('#57604a'), WHEAT = ['#c9a94e', '#a9a24b', '#8d9a45', '#b98f4a', '#7b8f3e'].map(rgb), PETALS = ['#c9647a', '#e6d36a', '#9a7cc4', '#efe9dc'].map(rgb);
 
 export function terrain(land) {
+  const { W, H, CELL, X0, Z0 } = land.grid;
   const n = W * H, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), glow = new Float32Array(n), index = new Uint32Array((W - 1) * (H - 1) * 6);
   const tint = land.sites.map((s) => [rgb(BIOMES[s.biome].a), rgb(BIOMES[s.biome].b)]);
   for (let j = 0, k = 0; j < H; j++) for (let i = 0; i < W; i++, k++) {
@@ -19,7 +20,7 @@ export function terrain(land) {
     pos.set([x, h, z], k * 3);
     const patch = smooth(0.3, 0.7, fbm(x * 0.5, z * 0.5));
     let c = [0, 0, 0], t = 0;
-    for (const { i: s, b } of land.mixes[k]) { const w = 1 - smooth(0, 1.6, b); if (w) { const m = lerp3(...tint[s], patch); c = c.map((v, q) => v + m[q] * w); t += w; } }
+    for (let m = k * 4; m < k * 4 + land.mixes.count; m++) { const w = 1 - smooth(0, 1.6, land.mixes.edge[m]); if (w) { const shade = lerp3(...tint[land.mixes.site[m]], patch); c = c.map((v, q) => v + shade[q] * w); t += w; } }
     c = c.map((v) => v / t);
     const own = land.sites[land.owner[k]], biome = BIOMES[own.biome], slope = hypot(land.height[min(n - 1, k + 1)] - h, land.height[min(n - 1, k + W)] - h) / CELL, gap = hypot(x - own.x, z - own.z);
     if (biome.fields && slope < 0.35 && land.edge[k] > 0.45 && gap > 1.9 && fbm(x * 0.16 + 20, z * 0.16) < 0.36 + biome.fields * 0.4) { // patchwork of ploughed strips
@@ -61,13 +62,14 @@ export function terrain(land) {
 }
 
 export function water(land) {
+  const { W, H, CELL, X0, Z0 } = land.grid, glsl = (v) => v.toFixed(4);
   const tex = new THREE.DataTexture(land.height, W, H, THREE.RedFormat, THREE.FloatType);
   tex.needsUpdate = true; // nearest filtering is smoothed by hand in the shader
   const mat = new THREE.ShaderMaterial({
     transparent: true, uniforms: { uH: { value: tex }, uSun: { value: new THREE.Vector3(1, 1, 1) }, uDeep: { value: new THREE.Color('#0c2233') }, uShallow: { value: new THREE.Color('#1f4a52') }, uLight: { value: new THREE.Color() } },
     vertexShader: 'varying vec3 vW;void main(){vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}',
     fragmentShader: `varying vec3 vW;uniform sampler2D uH;uniform vec3 uSun,uDeep,uShallow,uLight;${NOISE}
-float hh(vec2 w){vec2 g=(w-vec2(${X0}.,${Z0}.))/${CELL};g=clamp(g,vec2(0),vec2(${W - 2}.,${H - 2}.));vec2 i=floor(g),f=g-i;ivec2 c=ivec2(i);return mix(mix(texelFetch(uH,c,0).r,texelFetch(uH,c+ivec2(1,0),0).r,f.x),mix(texelFetch(uH,c+ivec2(0,1),0).r,texelFetch(uH,c+ivec2(1,1),0).r,f.x),f.y);}
+float hh(vec2 w){vec2 g=(w-vec2(${glsl(X0)},${glsl(Z0)}))/${glsl(CELL)};g=clamp(g,vec2(0),vec2(${W - 2}.,${H - 2}.));vec2 i=floor(g),f=g-i;ivec2 c=ivec2(i);return mix(mix(texelFetch(uH,c,0).r,texelFetch(uH,c+ivec2(1,0),0).r,f.x),mix(texelFetch(uH,c+ivec2(0,1),0).r,texelFetch(uH,c+ivec2(1,1),0).r,f.x),f.y);}
 void main(){float d=-hh(vW.xz);vec2 p=vW.xz;
 vec2 g=vec2(fb(p*2.2)-fb(p*2.2+vec2(.15,0)),fb(p*2.2)-fb(p*2.2+vec2(0,.15)));
 vec3 n=normalize(vec3(g.x*2.4,1.,g.y*2.4));vec3 v=normalize(cameraPosition-vW);v=normalize(vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]));
@@ -75,18 +77,18 @@ float s=pow(max(dot(n,normalize(uSun+v)),0.),90.);vec3 c=mix(uShallow,uDeep,smoo
 float foam=smoothstep(.16,.02,d+.05*sin(p.x*2.+p.y*2.4)+.09*(fb(p*5.)-.5));
 c+=uLight*(s*1.5+foam*.5);gl_FragColor=vec4(c,clamp(smoothstep(-.01,.5,d)*.55+.42+foam*.2,0.,.97));}`,
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(60, 38).rotateX(-PI / 2), mat);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(-2 * X0, -2 * Z0).rotateX(-PI / 2), mat);
   return mesh;
 }
 
 // Things that move are drawn over the finished picture, so they test its depth themselves.
-const live = { uTime: { value: 0 }, uPx: { value: 20 }, uRes: { value: new THREE.Vector2() }, tD: { value: null } };
-const HIDE = 'uniform sampler2D tD;uniform vec2 uRes;void hide(){if(gl_FragCoord.z>texture2D(tD,gl_FragCoord.xy/uRes).r+.0004)discard;}';
+const live = { uTime: { value: 0 }, uPx: { value: 20 }, uRes: { value: new THREE.Vector2() }, tD: { value: null }, uEps: { value: 0.0004 } }; // uEps: a hair in front, as a share of the depth of the view
+const HIDE = 'uniform sampler2D tD;uniform vec2 uRes;uniform float uEps;void hide(){if(gl_FragCoord.z>texture2D(tD,gl_FragCoord.xy/uRes).r+uEps)discard;}';
 const over = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
 function sprites(items, uniforms, options, vertex, fragment) { // camera-facing squares; aS is size and seed
   const g = new THREE.BufferGeometry();
   for (const [name, n, f] of [['position', 3, (i) => i.p.toArray()], ['aC', 3, (i) => i.c], ['aS', 2, (i) => [i.s, i.k ?? 0]]]) g.setAttribute(name, new THREE.Float32BufferAttribute(items.flatMap(f), n));
-  const pts = new THREE.Points(g, new THREE.ShaderMaterial({ ...options, uniforms, vertexShader: `attribute vec3 aC;attribute vec2 aS;varying vec3 vC;varying float vA,vS;uniform float uTime,uPx;void main(){vec3 p=position;float size=aS.x;vC=aC;vA=1.;vS=aS.y;${vertex}gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);gl_Position.z-=.01;gl_PointSize=uPx*size;}`, fragmentShader: `varying vec3 vC;varying float vA,vS;uniform float uTime;${NOISE}${fragment}` }));
+  const pts = new THREE.Points(g, new THREE.ShaderMaterial({ ...options, uniforms, vertexShader: `attribute vec3 aC;attribute vec2 aS;varying vec3 vC;varying float vA,vS;uniform float uTime,uPx,uEps;void main(){vec3 p=position;float size=aS.x;vC=aC;vA=1.;vS=aS.y;${vertex}gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);gl_Position.z-=uEps*25.;gl_PointSize=uPx*size;}`, fragmentShader: `varying vec3 vC;varying float vA,vS;uniform float uTime;${NOISE}${fragment}` }));
   pts.frustumCulled = false; return pts;
 }
 const FLAME = `${HIDE}void main(){hide();vec2 u=vec2(gl_PointCoord.x-.5,1.-gl_PointCoord.y);float t=uTime,puls=.85+.15*sin(t*7.+vS*40.);
@@ -98,11 +100,13 @@ float r=length((u-vec2(0,.36))*vec2(1.,.9)),halo=pow(max(0.,1.-r*2.),2.)*.42*pul
 const SMOKE = `${HIDE}void main(){hide();float d=length(gl_PointCoord-.5)*2.,a=vA*pow(max(0.,1.-d),1.4)*(.55+.9*vn(gl_PointCoord*4.+vS*20.));gl_FragColor=vec4(vC*a,a);}`;
 
 export function build(scene, land) {
+  const { X0, Z0, scale } = land.grid, ex = -X0 - 2, ez = -Z0 - 2; // ex, ez: beyond these the map fades to dark
+  live.uEps.value = 0.0004 / scale;
   const rand = random(11), anim = [], fires = [], puffs = [], alive = new THREE.Scene(), homes = [];
   const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb04a').multiplyScalar(3) }), sails = new THREE.ShaderMaterial({ ...over, vertexColors: true, uniforms: live, vertexShader: 'varying vec3 vC;void main(){vC=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 vC;${HIDE}void main(){hide();gl_FragColor=vec4(pow(vC*vec3(.62,.46,.32),vec3(1./2.2)),1.);}` });
   const mesh = (geo, mat = built) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
   land.sites.forEach((s, index) => {
-    const turn = s.turn ?? 0.35, k = new Kit(); k.base = s.y; k.wet = (x, z) => { const c = Math.cos(turn), n = Math.sin(turn), wx = s.x + x * c + z * n, wz = s.z - x * n + z * c; return land.at(land.shore, wx, wz) < -0.3 && Math.abs(wx) < 28 && Math.abs(wz) < 17; }; LANDMARKS[s.landmark](k); s.burning = s.e.left !== null && s.e.left <= 30;
+    const turn = s.turn ?? 0.35, k = new Kit(); k.base = s.y; k.wet = (x, z) => { const c = Math.cos(turn), n = Math.sin(turn), wx = s.x + x * c + z * n, wz = s.z - x * n + z * c; return land.at(land.shore, wx, wz) < -0.3 && Math.abs(wx) < ex && Math.abs(wz) < ez; }; LANDMARKS[s.landmark](k); s.burning = s.e.left !== null && s.e.left <= 30;
     if (s.burning) for (let i = 0; i < 6; i++) { const a = i * PI / 3 + 0.5, x = cos(a) * 1.4, z = sin(a) * 1.3; for (let q = 0; q < 3; q++) k.add(new THREE.CylinderGeometry(0.025, 0.03, 0.36, 5), '#33241c', x, 0.06, z, q * 1.05 + i, 0, 1.25); k.fires.push([x, 0.03, z, 0.95]); if (i % 2) k.smoke.push([x, 0.6, z, 1]); } // a domain about to expire is on fire
     const m4 = new THREE.Matrix4().makeRotationY(turn).setPosition(s.x, s.y, s.z), to = (p) => new THREE.Vector3(p[0], p[1], p[2]).applyMatrix4(m4);
     if (k.parts.length) mesh(mergeGeometries(k.parts).applyMatrix4(m4)); if (k.lit.length) mesh(mergeGeometries(k.lit).applyMatrix4(m4), lamp).castShadow = false;
@@ -114,7 +118,7 @@ export function build(scene, land) {
     const want = s.e.pages === null ? 2 : round(2 + 6.5 * log10(s.e.pages + 1)); // more pages, bigger town
     s.lit = min(1, 0.4 + want / 40);
     const hamlets = [[s.x, s.z]]; // big lands get outlying villages too
-    for (let i = 0, tries = 0; i < max(0, (s.reach - 4) * 0.9) && tries < 300; tries++) { const a = rand() * PI * 2, r = s.reach * (0.45 + rand() * 0.75), x = s.x + cos(a) * r, z = s.z + sin(a) * r; if (land.at(land.owner, x, z) === index && Math.abs(x) < 28 && Math.abs(z) < 17 && land.at(land.edge, x, z) > 1.2 && land.at(land.shore, x, z) > 1.5 && hamlets.every((h) => hypot(h[0] - x, h[1] - z) > 3.2)) { hamlets.push([x, z]); i++; } }
+    for (let i = 0, tries = 0; i < max(0, (s.reach - 4) * 0.9) && tries < 300; tries++) { const a = rand() * PI * 2, r = s.reach * (0.45 + rand() * 0.75), x = s.x + cos(a) * r, z = s.z + sin(a) * r; if (land.at(land.owner, x, z) === index && Math.abs(x) < ex && Math.abs(z) < ez && land.at(land.edge, x, z) > 1.2 && land.at(land.shore, x, z) > 1.5 && hamlets.every((h) => hypot(h[0] - x, h[1] - z) > 3.2)) { hamlets.push([x, z]); i++; } }
     const total = want + (hamlets.length - 1) * 6;
     for (let i = 0, tries = 0; i < total && tries < 900; tries++) {
       const [hx, hz] = i < want ? hamlets[0] : hamlets[1 + ((i - want) / 6 | 0)], a = rand() * PI * 2, r = i < want ? 1.6 + rand() * (0.7 + want * 0.075) : 0.25 + rand() * 1.05, x = hx + cos(a) * r * 1.1, z = hz + sin(a) * r;
@@ -123,18 +127,26 @@ export function build(scene, land) {
     }
   });
 
+  const yard = new Map(), plot = (x, z) => Math.floor(x) * 4096 + Math.floor(z); // houses by square, so a tree asks only its neighbours
+  for (const h of homes) for (const key of new Set([-0.42, 0.42].flatMap((dx) => [-0.42, 0.42].map((dz) => plot(h.x + dx, h.z + dz))))) yard.set(key, [...(yard.get(key) ?? []), h]);
   const place = new THREE.Object3D(), tone = new THREE.Color();
-  const scatter = (geo, items, mat = built) => { const m = new THREE.InstancedMesh(geo, mat, items.length); items.forEach((it, i) => { place.position.set(it.x, it.y, it.z); place.rotation.set(0, it.a, 0); place.scale.set(it.s, it.s * (it.h ?? 1), it.s); place.updateMatrix(); m.setMatrixAt(i, place.matrix); if (it.c) m.setColorAt(i, tone.setRGB(...it.c)); }); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; };
+  const tiled = (all) => { // a big map is cut in tiles: those out of view are not drawn
+    if (scale === 1) return [all];
+    const tiles = new Map();
+    for (const it of all) { const key = Math.floor(it.x / 15) * 4096 + Math.floor(it.z / 15); if (!tiles.has(key)) tiles.set(key, []); tiles.get(key).push(it); }
+    return [...tiles.values()];
+  };
+  const scatter = (geo, all, mat = built, shadow = true) => { for (const items of tiled(all)) { const m = new THREE.InstancedMesh(geo, mat, items.length); items.forEach((it, i) => { place.position.set(it.x, it.y, it.z); place.rotation.set(0, it.a, 0); place.scale.set(it.s, it.s * (it.h ?? 1), it.s); place.updateMatrix(); m.setMatrixAt(i, place.matrix); if (it.c) m.setColorAt(i, tone.setRGB(...it.c)); }); m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = scale > 1; scene.add(m); } };
   const ROOFS = ['#80493a', '#6f4c38', '#55525a', '#86583c', '#8d7748'].map(rgb), one = cottage(0.32, 0.23, 0.42, '#c6b792'), sink = (g) => g.translate(0, -0.03, 0);
   scatter(sink(mergeGeometries(one.body.map(([g, hex]) => paint(g, hex)))), homes.map((h) => { const v = 0.82 + h.wall * 0.3; return { ...h, c: [v, v * (0.94 + h.roof * 0.08), v * 0.95] }; }));
   scatter(sink(mergeGeometries(one.roof.map((g) => paint(g, '#ffffff', 0.72)))), homes.map((h) => ({ ...h, c: ROOFS[Math.floor(h.roof * 5)] })));
-  scatter(sink(mergeGeometries(one.lit)), homes, lamp).castShadow = false;
+  scatter(sink(mergeGeometries(one.lit)), homes, lamp, false);
 
   const pines = [], oaks = [], rocks = [];
   for (let z = Z0 + 0.3; z < -Z0; z += 0.36) for (let x0 = X0 + 0.3; x0 < -X0; x0 += 0.36) {
     const x = x0 + (rand() - 0.5) * 0.36, zz = z + (rand() - 0.5) * 0.36, y = land.at(land.height, x, zz), s = land.sites[land.at(land.owner, x, zz)], b = BIOMES[s.biome], gap = hypot(x - s.x, zz - s.z), roll = rand();
     if (y < 0.13 || land.at(land.road, x, zz) < 0.28 || land.at(land.river, x, zz) < 0.5) continue;
-    if (gap < (s.landmark === 'volcano' ? 2.6 : 1.75) || homes.some((h) => Math.abs(h.x - x) < 0.42 && Math.abs(h.z - zz) < 0.42)) continue;
+    if (gap < (s.landmark === 'volcano' ? 2.6 : 1.75) || yard.get(plot(x, zz))?.some((h) => Math.abs(h.x - x) < 0.42 && Math.abs(h.z - zz) < 0.42)) continue;
     const slope = Math.abs(land.at(land.height, x + 0.2, zz) - y) + Math.abs(land.at(land.height, x, zz + 0.2) - y), clump = smooth(0.62 - b.tree * 0.5, 0.78 - b.tree * 0.5, fbm(x * 0.42 + 80, zz * 0.42));
     if (slope > 0.34) { if (roll < 0.2) rocks.push({ x, y, z: zz, a: roll * 60, s: 0.5 + rand() }); continue; }
     if (roll > clump * (0.35 + b.tree * 0.6)) { if (b.ridge && roll > 0.965) rocks.push({ x, y, z: zz, a: roll * 60, s: 0.4 + rand() * 0.8 }); continue; }

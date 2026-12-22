@@ -24,7 +24,7 @@ A domain is a plain name, or an object with a chosen `land` and a hand-typed `ra
 
 Lands: castle, harbour, windmills, forge, tower, market, library, volcano, farm, arena, observatory, granary, wreck, stones, hall, throne, inn, pavilion, alchemist. Without one, each domain gets the next free land. Add new domains at the end of the list, so the others keep their land type.
 
-One domain is enough. Up to about 40 reads well; 60 works, but names start to hide each other and the map takes a few seconds to open.
+One domain is enough. Up to about 20 fit on one screen. With more, the map grows so that every place keeps its room: it opens on your biggest site, and you drag or use the arrow keys to travel. **Whole map** shows everything at once. Tested up to 300 domains.
 
 Page count, age, expiry and response time need no access to your sites. Page count comes from the sitemap. Some registries hide the expiry date; the map then shows it as unknown.
 

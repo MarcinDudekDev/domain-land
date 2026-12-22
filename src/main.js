@@ -16,16 +16,17 @@ const by = usable.includes(query.get('by')) ? query.get('by') : usable.find((k) 
 const renderer = new THREE.WebGLRenderer({ antialias: false, depth: false, powerPreference: 'low-power' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 $('stage').prepend(renderer.domElement);
-const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 160);
-const land = makeLand(domains, MEASURES[by]), world = build(scene, land), sea = water(land); // towns first: they decide where the ground is lit
+const land = makeLand(domains, MEASURES[by]), { scale } = land.grid; // scale: 1 for a normal map, more for a long list
+const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 160 * scale);
+const world = build(scene, land), sea = water(land); // towns first: they decide where the ground is lit
 world.sea = sea; scene.add(terrain(land), sea);
 const look = makeLook(renderer, scene, camera, land, world);
 
 // Fixed isometric view: the map can be dragged and zoomed, never turned.
-const EYE = new THREE.Vector3(0.12, 0.92, 1).normalize().multiplyScalar(80), ORIGIN = new THREE.Vector3(), HOME = new THREE.Vector3(), START = { to: new THREE.Vector3(), zoom: 1 }, corner = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+const EYE = new THREE.Vector3(0.12, 0.92, 1).normalize().multiplyScalar(80 * scale), ORIGIN = new THREE.Vector3(), HOME = new THREE.Vector3(), START = { to: new THREE.Vector3(), zoom: 1 }, corner = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
 camera.position.copy(HOME).add(EYE); camera.lookAt(HOME);
 const controls = new MapControls(camera, $('stage'));
-Object.assign(controls, { enableRotate: false, enableDamping: !calm, minZoom: 0.9, maxZoom: 9, zoomToCursor: true, maxTargetRadius: 42 }); controls.target.copy(HOME);
+Object.assign(controls, { enableRotate: false, enableDamping: !calm, minZoom: 0.9, maxZoom: 9 * scale, zoomToCursor: true, maxTargetRadius: 42 * scale }); controls.target.copy(HOME);
 let flight = null, chosen = null, names = true, touched = false, unit = 1; // unit: map units per CSS pixel at zoom 1
 const tall = matchMedia('(max-width: 759px) and (min-height: 560px)'), low = matchMedia('(max-height: 559px)'), phone = () => tall.matches, tight = () => phone() || low.matches || innerWidth < 1000; // same limits as in page.html
 controls.addEventListener('start', () => { flight = null; touched = true; wake(); });
@@ -38,7 +39,7 @@ document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.da
 const radio = (box, keys, now, pick) => keys.forEach((k) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t(k) }); b.setAttribute('aria-pressed', k === now); b.onclick = () => { box.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', o === b)); pick(k); }; box.append(b); });
 radio($('sizes'), usable, by, (k) => { query.set('by', k); location.search = query; }); // the land is rebuilt from the other number
 
-const change = (e) => (e.before >= 20 ? Math.round((e.visitors / e.before - 1) * 100) : null);
+const change = (e) => (e.visitors !== null && e.before >= 20 ? Math.round((e.visitors / e.before - 1) * 100) : null);
 const events = [];
 for (const e of domains) {
   const c = change(e), say = (k, v, rank) => events.push({ e, text: k === 'eExpire' ? tn(k, v.n, { d: e.d }) : t(k, { d: e.d, ...v }), rank, kind: k });
@@ -72,8 +73,8 @@ function select(s) {
   const facts = [...(tracked ? [['month', num(e.visitors) + (c === null ? '' : ` (${c > 0 ? '+' : '−'}${Math.abs(c)}%)`)], ['prev', num(e.before)]] : []), ['pages', num(e.pages)], ['resp', e.ttfb === null ? t('none') : t('ms', { n: e.ttfb })], ...(e.rating === null ? [] : [['dr', num(e.rating)]]), ['created', e.created ? date(e.created) : t('none')], ['expires', e.expires ? date(e.expires) : t('none')], ['area', `${(s.area * 100).toLocaleString(locale, { maximumFractionDigits: 1 })}%`]];
   $('c-facts').replaceChildren(...facts.map(([k, v]) => { const row = document.createElement('div'); row.append(Object.assign(document.createElement('dt'), { textContent: t(k) }), Object.assign(document.createElement('dd'), { textContent: v })); return row; }));
   $('close').focus({ preventScroll: true });
-  const px = unit / 3.6, aside = phone() ? [0, -($('card').offsetHeight - 60) / 2 * px] : tight() ? [-$('card').getBoundingClientRect().right / 2 * px, 0] : [0, 0]; // centre it in the space the card leaves free
-  fly(slide(new THREE.Vector3(s.x, s.y, s.z), ...aside), 3.6);
+  const close = 3.6 * scale, px = unit / close, aside = phone() ? [0, -($('card').offsetHeight - 60) / 2 * px] : tight() ? [-$('card').getBoundingClientRect().right / 2 * px, 0] : [0, 0]; // centre it in the space the card leaves free
+  fly(slide(new THREE.Vector3(s.x, s.y, s.z), ...aside), close);
 }
 const whole = () => { select(null); fly(HOME, 1); }, home = () => { select(null); fly(START.to, START.zoom); };
 $('close').onclick = () => (phone() ? select(null) : home()); $('whole').onclick = whole; $('names').onclick = () => { names = !names; $('names').setAttribute('aria-pressed', names); drawLabels(); };
@@ -83,13 +84,13 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') { home(); return; }
   const go = KEYS[e.key], by2 = '+='.includes(e.key) ? 1.3 : e.key === '-' ? 1 / 1.3 : 1; if (!go && by2 === 1) return;
   const to = (flight?.to ?? controls.target).clone(), zoom = THREE.MathUtils.clamp((flight?.zoom ?? camera.zoom) * by2, controls.minZoom, controls.maxZoom); e.preventDefault(); touched = true;
-  if (go) slide(to, go[0] * 110 * unit / zoom, go[1] * 110 * unit / zoom); fly(to.clampLength(0, 40), zoom);
+  if (go) slide(to, go[0] * 110 * unit / zoom, go[1] * 110 * unit / zoom); fly(to.clampLength(0, 40 * scale), zoom);
 });
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.5), hit = new THREE.Vector3();
 let down = null, fingers = 0;
 $('stage').addEventListener('pointerdown', (e) => { down = e.button === 0 && ++fingers === 1 ? [e.clientX, e.clientY, labels.find((l) => l.el.contains(e.target))] : null; }, true); // capture: before the controls take the pointer
 addEventListener('pointercancel', () => { fingers = 0; down = null; });
-$('stage').addEventListener('pointerup', (e) => { fingers = 0; if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; if (down[2]) { select(down[2].s); return; } ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera); if (ray.ray.intersectPlane(plane, hit) && land.at(land.shore, hit.x, hit.z) > 0 && Math.abs(hit.x) < 30 && Math.abs(hit.z) < 19) select(land.sites[land.at(land.owner, hit.x, hit.z)]); });
+$('stage').addEventListener('pointerup', (e) => { fingers = 0; if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; if (down[2]) { select(down[2].s); return; } ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera); if (ray.ray.intersectPlane(plane, hit) && land.at(land.shore, hit.x, hit.z) > 0 && Math.abs(hit.x) < -land.grid.X0 && Math.abs(hit.z) < -land.grid.Z0) select(land.sites[land.at(land.owner, hit.x, hit.z)]); });
 
 function resize() {
   const ratio = Math.min(devicePixelRatio, 1.5), a = innerWidth / innerHeight, side = phone() || low.matches ? 0 : 330; // room kept free for the journal
@@ -100,6 +101,7 @@ function resize() {
   unit = 2 * half / innerHeight; right.set(1, 0, 0).applyQuaternion(camera.quaternion); up.set(0, 1, 0).applyQuaternion(camera.quaternion);
   slide(HOME.copy(ORIGIN), (l + r) / 2 + side / 2 * unit, (b + u) / 2 - 34 * unit);
   START.zoom = phone() ? THREE.MathUtils.clamp(0.95 * free[1] * unit / (u - b), 1, 3.4) : 1; if (phone()) slide(START.to.copy(ORIGIN), (l + r) / 2, (b + u) / 2 - 24 * unit / START.zoom); else START.to.copy(HOME); // a phone starts close enough to read, on the middle of the land
+  if (scale > 1) { START.zoom *= scale; const s = labels.reduce((a, b) => (b.v > a.v ? b : a)).s; slide(START.to.set(s.x, s.y, s.z), side / 2 * unit / START.zoom, 0); } // a big map starts as close as a normal one, on its biggest place
   camera.zoom = z0; if (!chosen && !touched) { controls.target.copy(START.to); camera.zoom = START.zoom; } camera.position.copy(controls.target).add(EYE);
   Object.assign(camera, { left: -half * a, right: half * a, top: half, bottom: -half }); camera.updateProjectionMatrix();
   renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight); look.size(innerWidth, innerHeight, ratio); labels.forEach((l) => { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }); moved = true; wake();
