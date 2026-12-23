@@ -36,7 +36,7 @@ const fly = (to, zoom) => { flight = { to: to.clone(), zoom }; wake(); };
 const slide = (v, x, y) => { v.addScaledVector(right, x).addScaledVector(up, y); return v.addScaledVector(EYE, -v.y / EYE.y); }; // move on screen, then along the view back to the ground
 
 document.documentElement.lang = locale; document.title = t('title');
-document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); }); $('close').setAttribute('aria-label', t('close'));
+document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); }); $('close').setAttribute('aria-label', t('close')); $('move').setAttribute('aria-label', t('move'));
 const radio = (box, keys, now, pick) => keys.forEach((k) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t(k) }); b.setAttribute('aria-pressed', k === now); b.onclick = () => { box.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', o === b)); pick(k); }; box.append(b); });
 radio($('sizes'), usable, by, (k) => { query.set('by', k); location.search = query; }); // the land is rebuilt from the other number
 
@@ -96,14 +96,22 @@ if (scale > 1) { // on a map bigger than the screen a place has to be found firs
   box.oninput = (e) => { box.setCustomValidity(''); if ((!e.inputType || e.inputType === 'insertReplacementText') && names.includes(box.value)) go(); }; // a suggestion was picked, not typed
   box.onkeydown = (e) => { if (e.key === 'Enter') { box.setCustomValidity(''); e.preventDefault(); go(); } }; // an old warning would block the form
 }
+function step(go, by2 = 1) {
+  const to = (flight?.to ?? controls.target).clone(), zoom = THREE.MathUtils.clamp((flight?.zoom ?? camera.zoom) * by2, controls.minZoom, controls.maxZoom); touched = true;
+  if (go) slide(to, go[0] * 110 * unit / zoom, go[1] * 110 * unit / zoom); fly(to.clampLength(0, 40 * scale), zoom);
+}
 const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target === $('find-name')) return; // typing a name must not move the map
   if (e.key === 'Escape') { home(); return; }
   const go = KEYS[e.key], by2 = '+='.includes(e.key) ? 1.3 : e.key === '-' ? 1 / 1.3 : 1; if (!go && by2 === 1) return;
-  const to = (flight?.to ?? controls.target).clone(), zoom = THREE.MathUtils.clamp((flight?.zoom ?? camera.zoom) * by2, controls.minZoom, controls.maxZoom); e.preventDefault(); touched = true;
-  if (go) slide(to, go[0] * 110 * unit / zoom, go[1] * 110 * unit / zoom); fly(to.clampLength(0, 40 * scale), zoom);
+  e.preventDefault(); step(go, by2);
 });
+// The same moves with a plain click, for people who cannot drag, pinch or use a wheel.
+for (const [key, sign, go, by2] of [['closer', '+', null, 1.5], ['farther', '−', null, 1 / 1.5], ['west', '←', [-2, 0]], ['north', '↑', [0, 2]], ['south', '↓', [0, -2]], ['east', '→', [2, 0]]]) {
+  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: sign, title: t(key), onclick: () => step(go, by2) });
+  b.setAttribute('aria-label', t(key)); $('move').append(b);
+}
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.5), hit = new THREE.Vector3();
 let down = null, fingers = 0;
 $('stage').addEventListener('pointerdown', (e) => { down = e.button === 0 && ++fingers === 1 ? [e.clientX, e.clientY, labels.find((l) => l.el.contains(e.target))] : null; }, true); // capture: before the controls take the pointer
