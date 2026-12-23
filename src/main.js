@@ -9,7 +9,7 @@ import { date, locale, t, tn } from './strings.js';
 
 const $ = (id) => document.getElementById(id), DAY = 86400000, query = new URLSearchParams(location.search), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const latest = history.at(-1), EMPTY = { up: true, visitors: null, before: null, pages: null, created: null, expires: null, ttfb: null, rating: null };
-const domains = data.domains.map((e) => ({ ...EMPTY, ...latest.domains[e.domain], d: e.domain, land: e.land ?? latest.domains[e.domain]?.land, why: e.land ? [] : latest.domains[e.domain]?.why ?? [] })).map((e) => ({ ...e, age: e.created ? (Date.now() - Date.parse(e.created)) / DAY / 365.25 : null, left: e.expires ? Math.ceil((Date.parse(e.expires) - Date.now()) / DAY) : null }));
+const domains = data.domains.map((e) => ({ ...EMPTY, ...latest.domains[e.domain], d: e.domain, n: e.name ?? e.domain, land: e.land ?? latest.domains[e.domain]?.land, why: e.land ? [] : latest.domains[e.domain]?.why ?? [] })).map((e) => ({ ...e, age: e.created ? (Date.now() - Date.parse(e.created)) / DAY / 365.25 : null, left: e.expires ? Math.ceil((Date.parse(e.expires) - Date.now()) / DAY) : null }));
 const MEASURES = { visitors: (e) => e.visitors, rating: (e) => e.rating, pages: (e) => e.pages, age: (e) => e.age };
 const tracked = domains.some((e) => e.visitors !== null), known = Object.keys(MEASURES).filter((k) => domains.some((e) => MEASURES[k](e) !== null)), usable = known.length ? known : ['pages'];
 const by = usable.includes(query.get('by')) ? query.get('by') : usable.find((k) => domains.some((e) => MEASURES[k](e))) ?? usable[0];
@@ -46,16 +46,16 @@ for (const k of Object.keys(shows).filter((k) => shows[k])) $('l-rows').append(O
 const change = (e) => (e.visitors !== null && e.before >= 20 ? Math.round((e.visitors / e.before - 1) * 100) : null);
 const events = [];
 for (const e of domains) {
-  const c = change(e), say = (k, v, rank) => events.push({ e, text: k === 'eExpire' ? tn(k, v.n, { d: e.d }) : t(k, { d: e.d, ...v }), rank, kind: k });
+  const c = change(e), say = (k, v, rank) => events.push({ e, text: k === 'eExpire' ? tn(k, v.n, { d: e.n }) : t(k, { d: e.n, ...v }), rank, kind: k });
   if (!e.up) say('eOff', {}, 0.5);
   if (e.left !== null && e.left <= 30) say(e.left < 0 ? 'eExpired' : 'eExpire', { n: e.left }, 0);
   if (e.visitors === 0 && e.before === 0) say('eZero', {}, 1);
   if (c !== null && c >= 25) say('eUp', { n: c }, 3 - Math.min(0.9, e.visitors / 9000)); if (c !== null && c <= -10) say('eDown', { n: -c }, 2);
 }
-const slow = domains.reduce((a, b) => ((b.ttfb ?? 0) > (a.ttfb ?? 0) ? b : a)); if (slow.ttfb && domains.length > 1) events.push({ e: slow, text: t('eSlow', { d: slow.d, n: slow.ttfb }), rank: 1.5, kind: 'eSlow' });
+const slow = domains.reduce((a, b) => ((b.ttfb ?? 0) > (a.ttfb ?? 0) ? b : a)); if (slow.ttfb && domains.length > 1) events.push({ e: slow, text: t('eSlow', { d: slow.n, n: slow.ttfb }), rank: 1.5, kind: 'eSlow' });
 const list = (box, items) => items.forEach((ev) => { const li = document.createElement('li'), b = Object.assign(document.createElement('button'), { type: 'button', textContent: ev.text, className: ev.kind }); b.onclick = () => { select(land.sites.find((s) => s.e === ev.e)); }; li.append(b); box.append(li); });
 list($('events'), events.sort((a, b) => a.rank - b.rank).slice(0, 9));
-const from = lastVisit(history.at(-1)?.day), before = from && history.findLast((h) => h.day <= from.day), news = before ? changes(before.domains, latest.domains).map((c) => ({ ...c, e: domains.find((e) => e.d === c.d) })) : [];
+const from = lastVisit(history.at(-1)?.day), before = from && history.findLast((h) => h.day <= from.day), news = before ? changes(before.domains, latest.domains).map((c) => ({ ...c, e: domains.find((e) => e.d === c.d) })).map((c) => ({ ...c, text: c.text.replace(c.d, () => c.e?.n ?? c.d) })) : [];
 $('since').textContent = before ? t('since', { when: date(from.at) }) : t('first'); $('quiet').textContent = before ? t('quiet') : t('wait'); $('quiet').hidden = news.length > 0; list($('changes'), news);
 const stale = Date.now() - Date.parse(latest.day) > 3 * DAY; $('asof').textContent = t(stale ? 'old' : 'asof', { when: date(latest.day) }); $('asof').className = stale ? 'old' : '';
 const foggy = domains.filter((e) => e.visitors === null).length; $('fog').hidden = !tracked || !foggy; $('fog').textContent = tn('eFog', foggy); $('demo').hidden = !data.demo; if (data.demo) $('asof').hidden = true;
@@ -69,7 +69,7 @@ for (const m of [tall, low]) m.addEventListener('change', () => { if (m.matches)
 
 const years = new Intl.NumberFormat(locale, { style: 'unit', unit: 'year', unitDisplay: 'short' }), amount = (v) => (by !== 'age' ? v.toLocaleString(locale) : v < 1 ? `< ${years.format(1)}` : years.format(Math.floor(v)));
 const urgent = (e) => Number(e.left !== null && e.left <= 30); // its name is never the one to hide
-const labels = land.sites.map((s) => { const el = Object.assign(document.createElement('button'), { type: 'button', textContent: s.e.d }); el.onclick = (e) => { if (!e.detail) select(s); }; const v = MEASURES[by](s.e); if (v || (v === 0 && data.madeUp)) el.append(' ', Object.assign(document.createElement('small'), { textContent: amount(v) })); $('labels').append(el); return { s, el, v: v ?? -1 }; }).sort((a, b) => urgent(b.s.e) - urgent(a.s.e) || b.v - a.v);
+const labels = land.sites.map((s) => { const el = Object.assign(document.createElement('button'), { type: 'button', textContent: s.e.n }); el.onclick = (e) => { if (!e.detail) select(s); }; const v = MEASURES[by](s.e); if (v || (v === 0 && data.madeUp)) el.append(' ', Object.assign(document.createElement('small'), { textContent: amount(v) })); $('labels').append(el); return { s, el, v: v ?? -1 }; }).sort((a, b) => urgent(b.s.e) - urgent(a.s.e) || b.v - a.v);
 let opener = null;
 function select(s) {
   const inside = $('card').contains(document.activeElement);
@@ -78,7 +78,7 @@ function select(s) {
   if (s) legend(false); if (s && tight()) $('journal').open = false;
   chosen = s; $('card').hidden = !s; document.documentElement.toggleAttribute('data-card', !!s); moved = true; wake(); if (!s) return;
   const e = s.e, num = (v) => (v === null || v === undefined ? t('none') : v.toLocaleString(locale)), c = change(e);
-  $('c-name').textContent = e.d; $('c-link').href = `https://${e.d}`;
+  $('c-name').textContent = e.n; $('c-link').href = `https://${e.d}`;
   const facts = [...(tracked ? [['month', num(e.visitors) + (c === null ? '' : ` (${c > 0 ? '+' : '−'}${Math.abs(c)}%)`)], ['prev', num(e.before)]] : []), ...(e.pages === null ? [] : [['pages', num(e.pages)]]), ...(e.ttfb === null ? [] : [['resp', t('ms', { n: e.ttfb })]]), ...(e.rating === null ? [] : [['dr', num(e.rating)]]), ...(e.created ? [['created', date(e.created)]] : []), ...(e.expires ? [['expires', date(e.expires)]] : []), ['land', t(s.landmark) + (e.why.length && s.landmark === e.land ? ` (${e.why.join(', ')})` : '')], ['area', `${(s.area * 100).toLocaleString(locale, { maximumFractionDigits: 1 })}%`]];
   $('c-facts').replaceChildren(...facts.map(([k, v]) => { const row = document.createElement('div'); const name = document.createElement('dt'); name.append(k === 'dr' ? credit() : t(k)); row.append(name, Object.assign(document.createElement('dd'), { textContent: v })); return row; }));
   $('close').focus({ preventScroll: true });
@@ -99,9 +99,9 @@ const whole = () => { select(null); fly(HOME, 1); }, home = () => { select(null)
 $('close').onclick = () => (phone() ? select(null) : home()); $('whole').onclick = whole; $('names').onclick = () => { names = !names; $('names').setAttribute('aria-pressed', names); drawLabels(); };
 $('journal').ontoggle = () => { if ($('journal').open && tight()) legend(false); moved = true; wake(); };
 if (scale > 1) { // on a map bigger than the screen a place has to be found first
-  const box = $('find-name'), names = domains.map((e) => e.d), go = () => {
-    const d = find(names, box.value);
-    if (d) { box.value = ''; select(land.sites.find((s) => s.e.d === d)); } else if (box.value.trim()) { box.setCustomValidity(t('lost', { q: box.value.trim() })); box.reportValidity(); }
+  const box = $('find-name'), names = domains.map((e) => e.n), go = () => {
+    const d = find(names, box.value) ?? domains.find((e) => e.d === box.value.trim().toLowerCase())?.n;
+    if (d) { box.value = ''; select(land.sites.find((s) => s.e.n === d)); } else if (box.value.trim()) { box.setCustomValidity(t('lost', { q: box.value.trim() })); box.reportValidity(); }
   };
   $('find').hidden = false; box.placeholder = t('find'); box.setAttribute('aria-label', t('find'));
   $('find-all').append(...[...names].sort().map((d) => Object.assign(document.createElement('option'), { value: d })));
