@@ -1,6 +1,6 @@
 # Domain Land
 
-Your domains as a dark fantasy map. Each domain owns a piece of land that suits what the site is about: a shop gets a market, a blog a library, a developer tool a forge. More visitors, more land; more pages, a bigger town; an older domain, taller trees. A slow site sits under a storm, and a domain that expires within 30 days is on fire.
+Your domains as a dark fantasy map. Each domain owns a piece of land that suits what the site is about: a shop gets a market, a blog a library, a developer tool a forge. More visitors, more land; more pages, a bigger town; an older domain, taller trees. A slow site sits under a storm, and a domain that expires within 30 days is on fire. The **Legend** button on the map explains the signs it uses.
 
 ![The demo map with made-up domains](docs/map.webp)
 
@@ -43,7 +43,7 @@ Set `analytics` in `config.json`. Keys and passwords go in environment variables
 | Umami Cloud | `{ "type": "umami" }` | `UMAMI_API_KEY` |
 | Plausible | `{ "type": "plausible", "sites": ["example.com"] }` | `PLAUSIBLE_API_KEY` |
 
-For Plausible, `sites` lists the domains it tracks; leave it out when it tracks all of them. Add `url` for a self-hosted one. Without analytics, land size follows the page count.
+For Plausible, `sites` lists the domains it tracks; leave it out when it tracks all of them. Add `url` for a self-hosted one. Without analytics, land size follows Domain Rating if you typed any, and the page count otherwise.
 
 Tested against a live self-hosted Umami. Umami Cloud and Plausible are tested only against a fake server so far.
 

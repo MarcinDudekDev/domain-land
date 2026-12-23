@@ -36,10 +36,12 @@ const fly = (to, zoom) => { flight = { to: to.clone(), zoom }; wake(); };
 const slide = (v, x, y) => { v.addScaledVector(right, x).addScaledVector(up, y); return v.addScaledVector(EYE, -v.y / EYE.y); }; // move on screen, then along the view back to the ground
 
 document.documentElement.lang = locale; document.title = t('title');
-document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); }); $('close').setAttribute('aria-label', t('close')); $('move').setAttribute('aria-label', t('move'));
+document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); }); for (const id of ['close', 'l-close']) $(id).setAttribute('aria-label', t('close')); $('move').setAttribute('aria-label', t('move'));
 const radio = (box, keys, now, pick) => keys.forEach((k) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t(k === 'rating' && data.madeUp ? 'plain' : k) }); b.setAttribute('aria-pressed', k === now); b.onclick = () => { box.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', o === b)); pick(k); }; box.append(b); });
 radio($('sizes'), usable, by, (k) => { query.set('by', k); location.search = query; }); // the land is rebuilt from the other number
-if (data.madeUp && usable.length === 1) $('sizes').remove(); // nothing to choose
+const single = data.madeUp && usable.length === 1; if (single) $('sizes').remove(); // nothing to choose
+const some = (k) => domains.some((e) => e[k] !== null), shows = { lSize: true, lMark: true, lHouse: some('pages'), lTree: some('age'), lFire: some('left'), lStorm: some('ttfb'), lFog: land.sites.some((s) => !s.known) }; // the legend explains only what this map can show
+for (const k of Object.keys(shows).filter((k) => shows[k])) $('l-rows').append(Object.assign(document.createElement('dt'), { textContent: t(k) }), Object.assign(document.createElement('dd'), { textContent: t(k === 'lSize' && single ? 'lSizeOne' : `${k}Is`) }));
 
 const change = (e) => (e.visitors !== null && e.before >= 20 ? Math.round((e.visitors / e.before - 1) * 100) : null);
 const events = [];
@@ -73,7 +75,7 @@ function select(s) {
   const inside = $('card').contains(document.activeElement);
   if (s && !inside) opener = document.activeElement;
   if (!s && inside) (opener?.checkVisibility({ visibilityProperty: true }) && opener !== document.body ? opener : $('journal').firstElementChild).focus({ preventScroll: true }); // hand the keyboard back
-  if (s && tight()) $('journal').open = false;
+  if (s) legend(false); if (s && tight()) $('journal').open = false;
   chosen = s; $('card').hidden = !s; document.documentElement.toggleAttribute('data-card', !!s); moved = true; wake(); if (!s) return;
   const e = s.e, num = (v) => (v === null || v === undefined ? t('none') : v.toLocaleString(locale)), c = change(e);
   $('c-name').textContent = e.d; $('c-link').href = `https://${e.d}`;
@@ -83,9 +85,19 @@ function select(s) {
   const close = 3.6 * scale, px = unit / close, aside = phone() ? [0, -($('card').offsetHeight - 60) / 2 * px] : tight() ? [-$('card').getBoundingClientRect().right / 2 * px, 0] : [0, 0]; // centre it in the space the card leaves free
   fly(slide(new THREE.Vector3(s.x, s.y, s.z), ...aside), close);
 }
+// Plain HTML over the map: only the names move out of its way, the land is not redrawn. On a phone it covers the bottom bar, like the card.
+function legend(open) {
+  if (open === !$('legend').hidden) return;
+  if (open && chosen) select(null); if (open && tight()) $('journal').open = false;
+  const inside = $('legend').contains(document.activeElement);
+  $('legend').hidden = !open; $('key').setAttribute('aria-expanded', open); document.documentElement.toggleAttribute('data-card', open);
+  if (open) { $('legend').scrollTop = 0; $('l-close').focus({ preventScroll: true }); } else if (inside) $('key').focus({ preventScroll: true });
+  drawLabels();
+}
+$('key').onclick = () => legend($('legend').hidden); $('l-close').onclick = () => legend(false);
 const whole = () => { select(null); fly(HOME, 1); }, home = () => { select(null); fly(START.to, START.zoom); };
 $('close').onclick = () => (phone() ? select(null) : home()); $('whole').onclick = whole; $('names').onclick = () => { names = !names; $('names').setAttribute('aria-pressed', names); drawLabels(); };
-$('journal').ontoggle = () => { moved = true; wake(); };
+$('journal').ontoggle = () => { if ($('journal').open && tight()) legend(false); moved = true; wake(); };
 if (scale > 1) { // on a map bigger than the screen a place has to be found first
   const box = $('find-name'), names = domains.map((e) => e.d), go = () => {
     const d = find(names, box.value);
@@ -104,7 +116,8 @@ function step(go, by2 = 1) {
 const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target === $('find-name')) return; // typing a name must not move the map
-  if (e.key === 'Escape') { home(); return; }
+  if (e.key === 'Escape') { if ($('legend').hidden) home(); else legend(false); return; }
+  if ($('legend').contains(document.activeElement)) return; // the arrows scroll the legend
   const go = KEYS[e.key], by2 = '+='.includes(e.key) ? 1.3 : e.key === '-' ? 1 / 1.3 : 1; if (!go && by2 === 1) return;
   e.preventDefault(); step(go, by2);
 });
