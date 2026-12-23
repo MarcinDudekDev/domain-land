@@ -6,6 +6,7 @@
 :root { --bg: rgb(20 17 16 / .95); --ink: #e9dcc0; --soft: #b7a688; --line: #6d5838; --hot: #ff8a5c; --good: #a8cf86; font-family: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif; color: var(--ink); }
 * { box-sizing: border-box; } body { margin: 0; overflow: hidden; background: #0d0f15; } button, .visit { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; } 
 #stage { position: fixed; inset: 0; touch-action: none; cursor: grab; } #stage:active { cursor: grabbing; } #stage canvas { display: block; }
+html:not([data-ready]) :is(#stage, .panel) { visibility: hidden; } #wait { position: fixed; inset: 0; display: grid; place-content: center; margin: 0; padding: 24px; text-align: center; text-wrap: balance; font-size: clamp(17px, 2.2vw, 22px); line-height: 1.45; } [data-ready] #wait { display: none; }
 #labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 #labels button { position: absolute; inset-block-start: 0; left: 0; padding: 2px 8px 3px; white-space: nowrap; font-size: 14px; font-weight: 700; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 3px; pointer-events: auto; }
 #labels button:hover, #labels .on { border-color: #d9b26a; }
@@ -47,7 +48,7 @@ nav :is([aria-pressed="true"]:not(#names), [aria-expanded="true"]) { background:
 </head>
 <body>
 <main>
-<div id="stage"><div id="labels"></div></div><h1 id="title" class="panel" data-t="title"></h1>
+<p id="wait" role="status"></p><div id="stage"><div id="labels"></div></div><h1 id="title" class="panel" data-t="title"></h1>
 <details id="journal" class="panel" open><summary data-t="journal"></summary><h2 id="since"></h2><ul id="changes"></ul><p id="quiet"></p><h2 data-t="now"></h2><ul id="events"></ul><p id="asof"></p><p id="demo" data-t="demo" hidden></p><p id="rated" hidden></p><p id="fog"></p></details>
 <section id="card" class="panel" aria-labelledby="c-name" hidden><button id="close" class="close" type="button">×</button><h2 id="c-name"></h2><dl id="c-facts"></dl><a id="c-link" class="visit" target="_blank" rel="noopener" data-t="visit"></a></section>
 <section id="legend" class="panel" aria-labelledby="l-name" hidden><header><h2 id="l-name" data-t="legend"></h2><button id="l-close" class="close" type="button">×</button></header><dl id="l-rows"></dl><p data-t="lRest"></p></section>

@@ -171,7 +171,7 @@ function draw(now) {
   }
   const gliding = controls.update() || flight;
   if (moved) { moved = false; camera.updateMatrixWorld(); look.land(); drawLabels(); stats.land++; }
-  world.anim.forEach((f) => f(world.live.uTime.value)); look.frame(); stats.frames++;
+  world.anim.forEach((f) => f(world.live.uTime.value)); look.frame(); if (!stats.frames++) document.documentElement.dataset.ready = '';
   if (gliding) wake(); else if (!calm && document.hasFocus()) timer = setTimeout(wake, TICK - 8);
 }
 const stats = { land: 0, frames: 0 };
