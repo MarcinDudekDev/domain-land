@@ -37,11 +37,11 @@ const slide = (v, x, y) => { v.addScaledVector(right, x).addScaledVector(up, y);
 
 document.documentElement.lang = locale; document.title = t('title');
 document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); }); for (const id of ['close', 'l-close']) $(id).setAttribute('aria-label', t('close')); $('move').setAttribute('aria-label', t('move'));
-const radio = (box, keys, now, pick) => keys.forEach((k) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t(k === 'rating' && data.madeUp ? 'plain' : k) }); b.setAttribute('aria-pressed', k === now); b.onclick = () => { box.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', o === b)); pick(k); }; box.append(b); });
+const radio = (box, keys, now, pick) => keys.forEach((k) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t(k) }); b.setAttribute('aria-pressed', k === now); b.onclick = () => { box.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', o === b)); pick(k); }; box.append(b); });
 radio($('sizes'), usable, by, (k) => { query.set('by', k); location.search = query; }); // the land is rebuilt from the other number
-const single = data.madeUp && usable.length === 1; if (single) $('sizes').remove(); // nothing to choose
+const equal = !known.length; if (equal) $('sizes').remove(); // no number at all: equal plots, nothing to choose
 const some = (k) => domains.some((e) => e[k] !== null), shows = { lSize: true, lMark: true, lHouse: some('pages'), lTree: some('age'), lFire: some('left'), lStorm: some('ttfb'), lFog: land.sites.some((s) => !s.known) }; // the legend explains only what this map can show
-for (const k of Object.keys(shows).filter((k) => shows[k])) $('l-rows').append(Object.assign(document.createElement('dt'), { textContent: t(k) }), Object.assign(document.createElement('dd'), { textContent: t(k === 'lSize' && single ? 'lSizeOne' : `${k}Is`) }));
+for (const k of Object.keys(shows).filter((k) => shows[k])) $('l-rows').append(Object.assign(document.createElement('dt'), { textContent: t(k) }), Object.assign(document.createElement('dd'), { textContent: t(k === 'lSize' && equal ? 'lSizeSame' : `${k}Is`) }));
 
 const change = (e) => (e.visitors !== null && e.before >= 20 ? Math.round((e.visitors / e.before - 1) * 100) : null);
 const events = [];
@@ -60,8 +60,8 @@ $('since').textContent = before ? t('since', { when: date(from.at) }) : t('first
 const stale = Date.now() - Date.parse(latest.day) > 3 * DAY; $('asof').textContent = t(stale ? 'old' : 'asof', { when: date(latest.day) }); $('asof').className = stale ? 'old' : '';
 const foggy = domains.filter((e) => e.visitors === null).length; $('fog').hidden = !tracked || !foggy; $('fog').textContent = tn('eFog', foggy); $('demo').hidden = !data.demo; if (data.demo) $('asof').hidden = true;
 if (data.title) document.title = $('title').textContent = data.title;
-// The Domain Rating licence asks for this exact credit, as a link, wherever the number is shown. Made-up ratings must not carry it.
-const credit = () => (data.madeUp ? t('fake') : Object.assign(document.createElement('a'), { textContent: t('dr'), href: 'https://ahrefs.com/', target: '_blank', rel: 'noopener' }));
+// The Domain Rating licence asks for this exact credit, as a link, wherever the number is shown.
+const credit = () => Object.assign(document.createElement('a'), { textContent: t('dr'), href: 'https://ahrefs.com/', target: '_blank', rel: 'noopener' });
 $('journal').hidden = !!data.still; // a map without daily numbers has no news
 $('rated').hidden = by !== 'rating'; $('rated').append(credit());
 if (phone() || low.matches) $('journal').open = false;
@@ -69,7 +69,7 @@ for (const m of [tall, low]) m.addEventListener('change', () => { if (m.matches)
 
 const years = new Intl.NumberFormat(locale, { style: 'unit', unit: 'year', unitDisplay: 'short' }), amount = (v) => (by !== 'age' ? v.toLocaleString(locale) : v < 1 ? `< ${years.format(1)}` : years.format(Math.floor(v)));
 const urgent = (e) => Number(e.left !== null && e.left <= 30); // its name is never the one to hide
-const labels = land.sites.map((s) => { const el = Object.assign(document.createElement('button'), { type: 'button', textContent: s.e.n }); el.onclick = (e) => { if (!e.detail) select(s); }; const v = MEASURES[by](s.e); if (v || (v === 0 && data.madeUp)) el.append(' ', Object.assign(document.createElement('small'), { textContent: amount(v) })); $('labels').append(el); return { s, el, v: v ?? -1 }; }).sort((a, b) => urgent(b.s.e) - urgent(a.s.e) || b.v - a.v);
+const labels = land.sites.map((s) => { const el = Object.assign(document.createElement('button'), { type: 'button', textContent: s.e.n }); el.onclick = (e) => { if (!e.detail) select(s); }; const v = MEASURES[by](s.e); if (v) el.append(' ', Object.assign(document.createElement('small'), { textContent: amount(v) })); $('labels').append(el); return { s, el, v: v ?? -1 }; }).sort((a, b) => urgent(b.s.e) - urgent(a.s.e) || b.v - a.v);
 let opener = null;
 function select(s) {
   const inside = $('card').contains(document.activeElement);
@@ -79,7 +79,7 @@ function select(s) {
   chosen = s; $('card').hidden = !s; document.documentElement.toggleAttribute('data-card', !!s); moved = true; wake(); if (!s) return;
   const e = s.e, num = (v) => (v === null || v === undefined ? t('none') : v.toLocaleString(locale)), c = change(e);
   $('c-name').textContent = e.n; $('c-link').href = `https://${e.d}`;
-  const facts = [...(tracked ? [['month', num(e.visitors) + (c === null ? '' : ` (${c > 0 ? '+' : '−'}${Math.abs(c)}%)`)], ['prev', num(e.before)]] : []), ...(e.pages === null ? [] : [['pages', num(e.pages)]]), ...(e.ttfb === null ? [] : [['resp', t('ms', { n: e.ttfb })]]), ...(e.rating === null ? [] : [['dr', num(e.rating)]]), ...(e.created ? [['created', date(e.created)]] : []), ...(e.expires ? [['expires', date(e.expires)]] : []), ['land', t(s.landmark) + (e.why.length && s.landmark === e.land ? ` (${e.why.join(', ')})` : '')], ['area', `${(s.area * 100).toLocaleString(locale, { maximumFractionDigits: 1 })}%`]];
+  const facts = [...(tracked ? [['month', num(e.visitors) + (c === null ? '' : ` (${c > 0 ? '+' : '−'}${Math.abs(c)}%)`)], ['prev', num(e.before)]] : []), ...(e.pages === null ? [] : [['pages', num(e.pages)]]), ...(e.ttfb === null ? [] : [['resp', t('ms', { n: e.ttfb })]]), ...(e.rating === null ? [] : [['dr', num(e.rating)]]), ...(e.created ? [['created', date(e.created)]] : []), ...(e.expires ? [['expires', date(e.expires)]] : []), ['land', t(s.landmark) + (e.why.length && s.landmark === e.land ? ` (${e.why.join(', ')})` : '')], ...(equal ? [] : [['area', `${(s.area * 100).toLocaleString(locale, { maximumFractionDigits: 1 })}%`]])];
   $('c-facts').replaceChildren(...facts.map(([k, v]) => { const row = document.createElement('div'); const name = document.createElement('dt'); name.append(k === 'dr' ? credit() : t(k)); row.append(name, Object.assign(document.createElement('dd'), { textContent: v })); return row; }));
   $('close').focus({ preventScroll: true });
   const close = 3.6 * scale, px = unit / close, aside = phone() ? [0, -($('card').offsetHeight - 60) / 2 * px] : tight() ? [-$('card').getBoundingClientRect().right / 2 * px, 0] : [0, 0]; // centre it in the space the card leaves free
