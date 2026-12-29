@@ -65,9 +65,9 @@ function dijkstra(cost, w, h, from, done, [x0, y0, x1, y1] = [0, 0, w - 1, h - 1
 }
 const chaikin = (p) => p.length < 3 ? p : [p[0], ...p.slice(1).flatMap((b, i) => { const a = p[i]; return [[a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]]; }), p.at(-1)];
 
-export function makeLand(domains, measure) {
-  // Area follows the square root of the chosen number; places without that number get the smallest plot.
-  const values = domains.map(measure), roots = values.map((v) => sqrt(v ?? 0)), known = values.some((v) => v !== null);
+export function makeLand(domains, measure, weigh = sqrt) {
+  // Area follows the square root of the chosen number, or the number itself when it is a score already; places without that number get the smallest plot.
+  const values = domains.map(measure), roots = values.map((v) => weigh(v ?? 0)), known = values.some((v) => v !== null);
   const floorArea = max(max(...roots) * 0.1, roots.reduce((a, b) => a + b, 0) / roots.length * 0.35) || 1; // || 1: nothing known yet, so equal plots
   const shares = roots.map((v) => max(floorArea, v)), total = shares.reduce((a, b) => a + b, 0);
   const grid = gridFor(min(...shares) / total), { W, H, CELL, X0, Z0, scale } = grid;

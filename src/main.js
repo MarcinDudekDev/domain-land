@@ -8,16 +8,16 @@ import { changes, data, history, lastVisit } from './journal.js';
 import { date, locale, t, tn } from './strings.js';
 
 const $ = (id) => document.getElementById(id), DAY = 86400000, query = new URLSearchParams(location.search), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const latest = history.at(-1), EMPTY = { up: true, visitors: null, before: null, pages: null, created: null, expires: null, ttfb: null, rating: null };
+const latest = history.at(-1), EMPTY = { up: true, visitors: null, before: null, pages: null, created: null, expires: null, ttfb: null, rating: null, power: null, place: null, looked: true };
 const domains = data.domains.map((e) => ({ ...EMPTY, ...latest.domains[e.domain], d: e.domain, n: e.name ?? e.domain, land: e.land ?? latest.domains[e.domain]?.land, why: e.land ? [] : latest.domains[e.domain]?.why ?? [] })).map((e) => ({ ...e, age: e.created ? (Date.now() - Date.parse(e.created)) / DAY / 365.25 : null, left: e.expires ? Math.ceil((Date.parse(e.expires) - Date.now()) / DAY) : null }));
-const MEASURES = { visitors: (e) => e.visitors, rating: (e) => e.rating, pages: (e) => e.pages, age: (e) => e.age };
+const MEASURES = { visitors: (e) => e.visitors, rating: (e) => e.rating, pages: (e) => e.pages, age: (e) => e.age, power: (e) => e.power };
 const tracked = domains.some((e) => e.visitors !== null), known = Object.keys(MEASURES).filter((k) => domains.some((e) => MEASURES[k](e) !== null)), usable = known.length ? known : ['pages'];
 const by = usable.includes(query.get('by')) ? query.get('by') : usable.find((k) => domains.some((e) => MEASURES[k](e))) ?? usable[0];
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, depth: false, powerPreference: 'low-power' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 $('stage').prepend(renderer.domElement);
-const land = makeLand(domains, MEASURES[by]), { scale } = land.grid; // scale: 1 for a normal map, more for a long list
+const land = makeLand(domains, MEASURES[by], by === 'power' ? (v) => v : undefined), { scale } = land.grid; // scale: 1 for a normal map, more for a long list
 const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 160 * scale);
 const world = build(scene, land), sea = water(land); // towns first: they decide where the ground is lit
 world.sea = sea; scene.add(terrain(land), sea);
@@ -40,8 +40,9 @@ document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.da
 const radio = (box, keys, now, pick) => keys.forEach((k) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t(k) }); b.setAttribute('aria-pressed', k === now); b.onclick = () => { box.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', o === b)); pick(k); }; box.append(b); });
 radio($('sizes'), usable, by, (k) => { query.set('by', k); location.search = query; }); // the land is rebuilt from the other number
 const equal = !known.length; if (equal) $('sizes').remove(); // no number at all: equal plots, nothing to choose
+const ranking = data.ranking ?? null; // {release, domains}: the Common Crawl ranking the places come from
 const some = (k) => domains.some((e) => e[k] !== null), shows = { lSize: true, lMark: true, lHouse: some('pages'), lTree: some('age'), lFire: some('left'), lStorm: some('ttfb'), lFog: land.sites.some((s) => !s.known) }; // the legend explains only what this map can show
-for (const k of Object.keys(shows).filter((k) => shows[k])) $('l-rows').append(Object.assign(document.createElement('dt'), { textContent: t(k) }), Object.assign(document.createElement('dd'), { textContent: t(k === 'lSize' && equal ? 'lSizeSame' : `${k}Is`) }));
+for (const k of Object.keys(shows).filter((k) => shows[k])) $('l-rows').append(Object.assign(document.createElement('dt'), { textContent: t(k) }), Object.assign(document.createElement('dd'), { textContent: t(k !== 'lSize' ? `${k}Is` : equal ? 'lSizeSame' : by === 'power' ? 'lSizePower' : 'lSizeIs', ranking ? { n: ranking.domains.toLocaleString(locale), r: ranking.release } : {}) }));
 
 const change = (e) => (e.visitors !== null && e.before >= 20 ? Math.round((e.visitors / e.before - 1) * 100) : null);
 const events = [];
@@ -63,13 +64,14 @@ if (data.title) document.title = $('title').textContent = data.title;
 // The Domain Rating licence asks for this exact credit, as a link, wherever the number is shown.
 const credit = () => Object.assign(document.createElement('a'), { textContent: t('dr'), href: 'https://ahrefs.com/', target: '_blank', rel: 'noopener' });
 $('journal').hidden = !!data.still; // a map without daily numbers has no news
-$('rated').hidden = by !== 'rating'; $('rated').append(credit());
+const source = () => Object.assign(document.createElement('a'), { textContent: t('place'), href: 'https://commoncrawl.org/web-graphs', target: '_blank', rel: 'noopener' });
+$('rated').hidden = by !== 'rating' && by !== 'power'; $('rated').append(by === 'power' ? source() : credit());
 if (phone() || low.matches) $('journal').open = false;
 for (const m of [tall, low]) m.addEventListener('change', () => { if (m.matches) $('journal').open = false; });
 
 const years = new Intl.NumberFormat(locale, { style: 'unit', unit: 'year', unitDisplay: 'short' }), amount = (v) => (by !== 'age' ? v.toLocaleString(locale) : v < 1 ? `< ${years.format(1)}` : years.format(Math.floor(v)));
 const urgent = (e) => Number(e.left !== null && e.left <= 30); // its name is never the one to hide
-const labels = land.sites.map((s) => { const el = Object.assign(document.createElement('button'), { type: 'button', textContent: s.e.n }); el.onclick = (e) => { if (!e.detail) select(s); }; const v = MEASURES[by](s.e); if (v) el.append(' ', Object.assign(document.createElement('small'), { textContent: amount(v) })); $('labels').append(el); return { s, el, v: v ?? -1 }; }).sort((a, b) => urgent(b.s.e) - urgent(a.s.e) || b.v - a.v);
+const labels = land.sites.map((s) => { const el = Object.assign(document.createElement('button'), { type: 'button', textContent: s.e.n }); el.onclick = (e) => { if (!e.detail) select(s); }; const v = MEASURES[by](s.e); if (v && by !== 'power') el.append(' ', Object.assign(document.createElement('small'), { textContent: amount(v) })); $('labels').append(el); return { s, el, v: v ?? -1 }; }).sort((a, b) => urgent(b.s.e) - urgent(a.s.e) || b.v - a.v);
 let opener = null;
 function select(s) {
   const inside = $('card').contains(document.activeElement);
@@ -79,8 +81,8 @@ function select(s) {
   chosen = s; $('card').hidden = !s; document.documentElement.toggleAttribute('data-card', !!s); moved = true; wake(); if (!s) return;
   const e = s.e, num = (v) => (v === null || v === undefined ? t('none') : v.toLocaleString(locale)), c = change(e);
   $('c-name').textContent = e.n; $('c-link').href = `https://${e.d}`;
-  const facts = [...(tracked ? [['month', num(e.visitors) + (c === null ? '' : ` (${c > 0 ? '+' : '−'}${Math.abs(c)}%)`)], ['prev', num(e.before)]] : []), ...(e.pages === null ? [] : [['pages', num(e.pages)]]), ...(e.ttfb === null ? [] : [['resp', t('ms', { n: e.ttfb })]]), ...(e.rating === null ? [] : [['dr', num(e.rating)]]), ...(e.created ? [['created', date(e.created)]] : []), ...(e.expires ? [['expires', date(e.expires)]] : []), ['land', t(s.landmark) + (e.why.length && s.landmark === e.land ? ` (${e.why.join(', ')})` : '')], ...(equal ? [] : [['area', `${(s.area * 100).toLocaleString(locale, { maximumFractionDigits: 1 })}%`]])];
-  $('c-facts').replaceChildren(...facts.map(([k, v]) => { const row = document.createElement('div'); const name = document.createElement('dt'); name.append(k === 'dr' ? credit() : t(k)); row.append(name, Object.assign(document.createElement('dd'), { textContent: v })); return row; }));
+  const facts = [...(tracked ? [['month', num(e.visitors) + (c === null ? '' : ` (${c > 0 ? '+' : '−'}${Math.abs(c)}%)`)], ['prev', num(e.before)]] : []), ...(e.pages === null ? [] : [['pages', num(e.pages)]]), ...(e.ttfb === null ? [] : [['resp', t('ms', { n: e.ttfb })]]), ...(e.rating === null ? [] : [['dr', num(e.rating)]]), ...(ranking ? [['place', e.place === null ? t(e.looked ? 'unranked' : 'unlooked') : t('placeOf', { n: num(e.place), all: num(ranking.domains) })]] : []), ...(e.created ? [['created', date(e.created)]] : []), ...(e.expires ? [['expires', date(e.expires)]] : []), ['land', t(s.landmark) + (e.why.length && s.landmark === e.land ? ` (${e.why.join(', ')})` : '')], ...(equal ? [] : [['area', `${(s.area * 100).toLocaleString(locale, { maximumFractionDigits: 1 })}%`]])];
+  $('c-facts').replaceChildren(...facts.map(([k, v]) => { const row = document.createElement('div'); const name = document.createElement('dt'); name.append(k === 'dr' ? credit() : k === 'place' ? source() : t(k)); row.append(name, Object.assign(document.createElement('dd'), { textContent: v })); return row; }));
   $('close').focus({ preventScroll: true });
   const close = 3.6 * scale, px = unit / close, aside = phone() ? [0, -($('card').offsetHeight - 60) / 2 * px] : tight() ? [-$('card').getBoundingClientRect().right / 2 * px, 0] : [0, 0]; // centre it in the space the card leaves free
   fly(slide(new THREE.Vector3(s.x, s.y, s.z), ...aside), close);
