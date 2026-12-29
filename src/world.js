@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BIOMES, clamp, fbm, noise, random, smooth } from './layout.js';
+import { strip } from './border.js';
 import { Kit, LANDMARKS, cottage } from './buildings.js';
 import { NOISE } from './noise.js';
 import { built, leafy, paint, rgb } from './paint.js';
@@ -111,6 +112,22 @@ vec3 c=mix(vec3(.72,.1,.015),vec3(1.,.42,.05),smoothstep(.05,.4,heat));c=mix(c,v
 float r=length((u-vec2(0,.36))*vec2(1.,.9)),halo=pow(max(0.,1.-r*2.),2.)*.42*puls;gl_FragColor=vec4(c*f+vec3(1.,.4,.1)*halo*(1.-f),f);}`;
 const SMOKE = `${HIDE}void main(){hide();float d=length(gl_PointCoord-.5)*2.,a=vA*pow(max(0.,1.-d),1.4)*(.55+.9*vn(gl_PointCoord*4.+vS*20.));gl_FragColor=vec4(vC*a,a);}`;
 
+// A golden line on the border and a soft glow inside it. Behind trees, hills and houses it stays faintly visible.
+function marker(land, ex, ez) {
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ ...over, side: THREE.DoubleSide, uniforms: live, vertexShader: 'attribute float aD;varying float vD;varying vec2 vP;void main(){vD=aD;vP=position.xz;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: `varying float vD;varying vec2 vP;uniform sampler2D tD;uniform vec2 uRes;uniform float uEps;
+void main(){float px=max(fwidth(vD),1e-4),a=.95*(1.-smoothstep(.8,2.2,abs(vD)/px))+step(0.,vD)*.38*exp(-vD*3.6)*(1.-smoothstep(.7,1.1,vD));
+if(gl_FragCoord.z>texture2D(tD,gl_FragCoord.xy/uRes).r+uEps)a*=.4;
+a=min(a,1.)*smoothstep(0.,2.,min(${ex.toFixed(3)}-abs(vP.x),${ez.toFixed(3)}-abs(vP.y))+2.);gl_FragColor=vec4(vec3(1.,.76,.32)*a,a*.8);}` }));
+  mesh.visible = mesh.frustumCulled = false; mesh.renderOrder = -1; // under the flames and smoke
+  const mark = (s) => { // s: the land to mark, or null
+    mesh.visible = !!s; if (!s) return;
+    const { position, distance, faces } = strip(land, land.sites.indexOf(s)), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(distance, 1)); g.setIndex(faces);
+    mesh.geometry.dispose(); mesh.geometry = g;
+  };
+  return { mesh, mark };
+}
+
 export function build(scene, land) {
   const { X0, Z0, scale } = land.grid, ex = -X0 - 2, ez = -Z0 - 2; // ex, ez: beyond these the map fades to dark
   live.uEps.value = 0.0004 / scale;
@@ -175,5 +192,6 @@ export function build(scene, land) {
   if (storm.length) scene.add(sprites(storm, live, { transparent: true, depthWrite: false }, '', 'void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vC,.8*pow(max(0.,1.-d),1.7));}'));
   alive.add(sprites(puffs.flatMap((f) => [0, 1, 2, 3, 4].map((q) => ({ p: f.p, c: f.dark ? [0.12, 0.11, 0.11] : [0.4, 0.38, 0.36], s: f.dark ? 1.4 : 0.8, k: q / 5 }))), live, over, 'float k=fract(uTime*.07+aS.y);p+=vec3(k*1.1,k*1.8,-k*.4);p.x+=sin(k*7.+p.z)*.1;vA=.5*sin(k*3.14);size*=.3+k*1.2;', SMOKE));
   alive.add(sprites(fires, live, over, '', FLAME));
-  return { anim, alive, live, counts: { trees: pines.length + oaks.length, homes: homes.length } };
+  const border = marker(land, ex, ez); alive.add(border.mesh);
+  return { anim, alive, mark: border.mark, live, counts: { trees: pines.length + oaks.length, homes: homes.length } };
 }

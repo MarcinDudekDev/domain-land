@@ -78,7 +78,7 @@ function select(s) {
   if (s && !inside) opener = document.activeElement;
   if (!s && inside) (opener?.checkVisibility({ visibilityProperty: true }) && opener !== document.body ? opener : $('journal').firstElementChild).focus({ preventScroll: true }); // hand the keyboard back
   if (s) legend(false); if (s && tight()) $('journal').open = false;
-  chosen = s; $('card').hidden = !s; document.documentElement.toggleAttribute('data-card', !!s); moved = true; wake(); if (!s) return;
+  if (s !== chosen) world.mark(s); chosen = s; $('card').hidden = !s; document.documentElement.toggleAttribute('data-card', !!s); moved = true; wake(); if (!s) return;
   const e = s.e, num = (v) => (v === null || v === undefined ? t('none') : v.toLocaleString(locale)), c = change(e);
   $('c-name').textContent = e.n; $('c-link').href = `https://${e.d}`;
   const facts = [...(tracked ? [['month', num(e.visitors) + (c === null ? '' : ` (${c > 0 ? '+' : '−'}${Math.abs(c)}%)`)], ['prev', num(e.before)]] : []), ...(e.pages === null ? [] : [['pages', num(e.pages)]]), ...(e.ttfb === null ? [] : [['resp', t('ms', { n: e.ttfb })]]), ...(e.rating === null ? [] : [['dr', num(e.rating)]]), ...(ranking ? [['place', e.place === null ? t(e.looked ? 'unranked' : 'unlooked') : t('placeOf', { n: num(e.place), all: num(ranking.domains) })]] : []), ...(e.created ? [['created', date(e.created)]] : []), ...(e.expires ? [['expires', date(e.expires)]] : []), ['land', t(s.landmark) + (e.why.length && s.landmark === e.land ? ` (${e.why.join(', ')})` : '')], ...(equal ? [] : [['area', `${(s.area * 100).toLocaleString(locale, { maximumFractionDigits: 1 })}%`]])];
