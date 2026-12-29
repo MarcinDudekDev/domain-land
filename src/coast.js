@@ -21,11 +21,16 @@ export function outline(names) { // about normally distributed numbers, whatever
 // scale: how much bigger than normal it is. A bigger map keeps its shape.
 export function makeCoast(names, hx, hz, scale = 1) {
   const p = outline(names);
+  const reached = Array.from({ length: SIDES }, () => new Map());
   const reach = (side, along, most) => { // how far the sea comes in from this side; most keeps the country in one piece
+    const cache = reached[side];
+    if (cache.has(along)) return cache.get(along);
     const at = side * PER_SIDE;
     let v = 3 + 4.5 * p[at];
     for (let k = 1; k <= WAVES; k++) { const a = along * Math.PI * k * 0.9; v += (3.6 / k ** 0.8) * (p[at + 2 * k - 1] * Math.cos(a) + p[at + 2 * k] * Math.sin(a)); }
-    return scale * most * Math.tanh(v / most);
+    const out = scale * most * Math.tanh(v / most);
+    cache.set(along, out);
+    return out;
   };
   const raw = (x, z) => {
     const u = x / hx, v = z / hz;

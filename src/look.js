@@ -37,7 +37,11 @@ export function makeLook(renderer, scene, camera, land, world) {
   const sun = new THREE.DirectionalLight(SUN, 3.1), hemi = new THREE.HemisphereLight('#7d98d6', '#3a3345', 1.35);
   const shade = Math.min(6144, Math.round(3072 * scale), renderer.capabilities.maxTextureSize), blur = scale * 3072 / shade; // blur: how much coarser the shadows are than on a normal map
   sun.position.set(...DIR).multiplyScalar(4.5 * scale); sun.castShadow = true; sun.shadow.mapSize.set(shade, shade);
-  Object.assign(sun.shadow.camera, { left: -34 * scale, right: 34 * scale, top: 27 * scale, bottom: -27 * scale, near: 1, far: 120 * scale }); sun.shadow.normalBias = 0.05 * blur; sun.shadow.bias = -0.0004;
+  sun.shadow.map = new THREE.WebGLRenderTarget(shade, shade, { format: THREE.RedFormat, type: THREE.UnsignedByteType });
+  sun.shadow.map.depthTexture = new THREE.DepthTexture(shade, shade, THREE.UnsignedIntType);
+  sun.shadow.map.depthTexture.compareFunction = THREE.LessEqualCompare;
+  sun.shadow.map.depthTexture.minFilter = sun.shadow.map.depthTexture.magFilter = THREE.LinearFilter;
+  Object.assign(sun.shadow.camera, { left: -34 * scale, right: 34 * scale, top: 27 * scale, bottom: -27 * scale, near: 1, far: 120 * scale }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = 0.05 * blur; sun.shadow.bias = -0.0004;
   scene.add(sun, hemi); scene.background = new THREE.Color(BACK);
   world.sea.material.uniforms.uSun.value.set(...DIR).normalize(); world.sea.material.uniforms.uLight.value.set(SUN).multiplyScalar(0.4);
   renderer.autoClear = false; renderer.shadowMap.needsUpdate = true;

@@ -160,11 +160,12 @@ function drawLabels() {
 
 // The land is redrawn only while the view moves. At rest just the fires, smoke and sails tick, 15 times a second,
 // and nothing at all runs when the window is hidden, not in focus, or reduced motion is asked for.
-const TICK = 1000 / 15;
+const TICK = 1000 / 15, QUICK = 9.5; // QUICK: ms. Screens of 120 Hz and more get every other frame: the land is too much work to draw that often
 let moved = true, frame = 0, timer = 0, prev = 0;
 function wake() { clearTimeout(timer); timer = 0; frame ||= requestAnimationFrame(draw); }
 function draw(now) {
-  frame = 0; const dt = Math.min(0.1, (now - prev) / 1000); prev = now; if (!calm) world.live.uTime.value += dt;
+  frame = 0; if (now - prev < QUICK && stats.frames) return wake();
+  const dt = Math.min(0.1, (now - prev) / 1000); prev = now; if (!calm) world.live.uTime.value += dt;
   if (flight) {
     const k = calm ? 1 : 1 - Math.exp(-dt * 4.5); controls.target.lerp(flight.to, k); camera.zoom += (flight.zoom - camera.zoom) * k; camera.position.copy(controls.target).add(EYE); camera.updateProjectionMatrix(); moved = true;
     if (controls.target.distanceTo(flight.to) < 0.01 && Math.abs(camera.zoom - flight.zoom) < 0.01) flight = null;

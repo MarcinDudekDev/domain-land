@@ -8,8 +8,7 @@ import { built, leafy, paint, rgb } from './paint.js';
 import { oak, pine } from './trees.js';
 
 const { PI, sin, cos, hypot, max, min, round, log10 } = Math;
-const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const SAND = rgb('#c9b684'), ROCK = rgb('#7d766a'), SNOW = rgb('#e8ecef'), DIRT = rgb('#c2a878'), BED = rgb('#57604a'), WHEAT = ['#c9a94e', '#a9a24b', '#8d9a45', '#b98f4a', '#7b8f3e'].map(rgb), PETALS = ['#c9647a', '#e6d36a', '#9a7cc4', '#efe9dc'].map(rgb);
+const SAND = rgb('#c9b684'), ROCK = rgb('#7d766a'), SNOW = rgb('#e8ecef'), DIRT = rgb('#c2a878'), BED = rgb('#57604a'), ASH = rgb('#40383a'), WHEAT = ['#c9a94e', '#a9a24b', '#8d9a45', '#b98f4a', '#7b8f3e'].map(rgb), PETALS = ['#c9647a', '#e6d36a', '#9a7cc4', '#efe9dc'].map(rgb);
 
 export function terrain(land) {
   const { W, H, CELL, X0, Z0 } = land.grid;
@@ -17,31 +16,44 @@ export function terrain(land) {
   const tint = land.sites.map((s) => [rgb(BIOMES[s.biome].a), rgb(BIOMES[s.biome].b)]);
   for (let j = 0, k = 0; j < H; j++) for (let i = 0; i < W; i++, k++) {
     const x = X0 + i * CELL, z = Z0 + j * CELL, h = land.height[k];
-    pos.set([x, h, z], k * 3);
+    const k3 = k * 3; pos[k3] = x; pos[k3 + 1] = h; pos[k3 + 2] = z;
     const patch = smooth(0.3, 0.7, fbm(x * 0.5, z * 0.5));
-    let c = [0, 0, 0], t = 0;
-    for (let m = k * 4; m < k * 4 + land.mixes.count; m++) { const w = 1 - smooth(0, 1.6, land.mixes.edge[m]); if (w) { const shade = lerp3(...tint[land.mixes.site[m]], patch); c = c.map((v, q) => v + shade[q] * w); t += w; } }
-    c = c.map((v) => v / t);
+    let cr = 0, cg = 0, cb = 0, t = 0;
+    for (let m = k * 4; m < k * 4 + land.mixes.count; m++) {
+      const w = 1 - smooth(0, 1.6, land.mixes.edge[m]);
+      if (w) {
+        const [a, b] = tint[land.mixes.site[m]], sr = a[0] + (b[0] - a[0]) * patch, sg = a[1] + (b[1] - a[1]) * patch, sb = a[2] + (b[2] - a[2]) * patch;
+        cr += sr * w; cg += sg * w; cb += sb * w; t += w;
+      }
+    }
+    cr /= t; cg /= t; cb /= t;
     const own = land.sites[land.owner[k]], biome = BIOMES[own.biome], slope = hypot(land.height[min(n - 1, k + 1)] - h, land.height[min(n - 1, k + W)] - h) / CELL, gap = hypot(x - own.x, z - own.z);
     if (biome.fields && slope < 0.35 && land.edge[k] > 0.45 && gap > 1.9 && fbm(x * 0.16 + 20, z * 0.16) < 0.36 + biome.fields * 0.4) { // patchwork of ploughed strips
       const a = own.x * 0.7, u = (x * cos(a) + z * sin(a)) / 1.5, v = (z * cos(a) - x * sin(a)) / 0.95, fu = Math.floor(u + 0.4 * Math.floor(v)), fv = Math.floor(v), pickN = noise(fu * 3.7 + 0.5, fv * 5.3 + 0.5);
       const hedge = min((u + 0.4 * fv) - fu, 1 - (u + 0.4 * fv) + fu, v - fv, 1 - v + fv);
-      if (pickN > 0.36) { const crop = WHEAT[Math.floor(pickN * 31) % 5], row = 0.86 + 0.14 * Math.sign(sin(v * 46)); c = lerp3(c, crop.map((q) => q * row), 0.8 * smooth(0.03, 0.09, hedge)); if (hedge < 0.045) c = c.map((q) => q * 0.55); }
+      if (pickN > 0.36) {
+        const crop = WHEAT[Math.floor(pickN * 31) % 5], row = 0.86 + 0.14 * Math.sign(sin(v * 46)), mix = 0.8 * smooth(0.03, 0.09, hedge);
+        cr += (crop[0] * row - cr) * mix; cg += (crop[1] * row - cg) * mix; cb += (crop[2] * row - cb) * mix;
+        if (hedge < 0.045) { cr *= 0.55; cg *= 0.55; cb *= 0.55; }
+      }
     }
-    if (biome.flowers && noise(x * 9, z * 9) > 0.72 && fbm(x * 0.7, z * 0.7) > 0.5) c = lerp3(c, PETALS[Math.floor(noise(x * 0.8, z * 0.8) * 3.99)], 0.65);
-    c = lerp3(c, own.biome === 'ash' ? rgb('#40383a') : ROCK, smooth(0.65, 1.2, slope));
-    if (own.biome === 'mountain') c = lerp3(c, SNOW, smooth(2.7, 3.5, h + noise(x * 2, z * 2) * 0.6) * (1 - smooth(1.6, 2.6, slope)));
-    c = lerp3(c, SAND, (1 - smooth(0.12, 0.34, h)) * (own.biome === 'marsh' ? 0.15 : 0.9) * (land.shore[k] < 3 ? 1 : 0.35));
-    c = lerp3(c, DIRT, 0.85 * (1 - smooth(0.1, 0.24, land.road[k] + (noise(x * 5, z * 5) - 0.5) * 0.08)) + 0.4 * (own.landmark === 'volcano' ? 0 : 1 - smooth(0.7, 1.8, gap + noise(x * 2, z * 2) * 0.8)));
-    if (h < 0.02) c = lerp3(c, BED, smooth(0.02, -0.4, h) || clamp(-h * 2));
+    if (biome.flowers && noise(x * 9, z * 9) > 0.72 && fbm(x * 0.7, z * 0.7) > 0.5) { const petal = PETALS[Math.floor(noise(x * 0.8, z * 0.8) * 3.99)]; cr += (petal[0] - cr) * 0.65; cg += (petal[1] - cg) * 0.65; cb += (petal[2] - cb) * 0.65; }
+    const rock = own.biome === 'ash' ? ASH : ROCK, rocky = smooth(0.65, 1.2, slope);
+    cr += (rock[0] - cr) * rocky; cg += (rock[1] - cg) * rocky; cb += (rock[2] - cb) * rocky;
+    if (own.biome === 'mountain') { const snowy = smooth(2.7, 3.5, h + noise(x * 2, z * 2) * 0.6) * (1 - smooth(1.6, 2.6, slope)); cr += (SNOW[0] - cr) * snowy; cg += (SNOW[1] - cg) * snowy; cb += (SNOW[2] - cb) * snowy; }
+    const sandy = (1 - smooth(0.12, 0.34, h)) * (own.biome === 'marsh' ? 0.15 : 0.9) * (land.shore[k] < 3 ? 1 : 0.35);
+    cr += (SAND[0] - cr) * sandy; cg += (SAND[1] - cg) * sandy; cb += (SAND[2] - cb) * sandy;
+    const dirty = 0.85 * (1 - smooth(0.1, 0.24, land.road[k] + (noise(x * 5, z * 5) - 0.5) * 0.08)) + 0.4 * (own.landmark === 'volcano' ? 0 : 1 - smooth(0.7, 1.8, gap + noise(x * 2, z * 2) * 0.8));
+    cr += (DIRT[0] - cr) * dirty; cg += (DIRT[1] - cg) * dirty; cb += (DIRT[2] - cb) * dirty;
+    if (h < 0.02) { const bed = smooth(0.02, -0.4, h) || clamp(-h * 2); cr += (BED[0] - cr) * bed; cg += (BED[1] - cg) * bed; cb += (BED[2] - cb) * bed; }
     const border = 1 - smooth(0.03, 0.1, land.edge[k]);
-    if (h > 0.05) c = c.map((v) => v * (1 - border * 0.34));
-    col.set(c, k * 3);
+    if (h > 0.05) { const shade = 1 - border * 0.34; cr *= shade; cg *= shade; cb *= shade; }
+    col[k3] = cr; col[k3 + 1] = cg; col[k3 + 2] = cb;
     glow[k] = own.lit ? own.lit * Math.exp(-gap * gap / (2.2 + own.lit)) : 0;
     if (own.landmark === 'volcano') glow[k] = gap < 0.55 ? 3.2 : 0.5 * Math.exp(-gap) + (h > 0.8 && Math.abs(noise(x * 1.3, z * 1.3) - 0.5) < 0.035 && gap < 3 ? 1.7 * (1 - gap / 3.2) : 0);
   }
   let q = 0;
-  for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i; index.set([a, a + W, a + 1, a + 1, a + W, a + W + 1], q); q += 6; }
+  for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i; index[q] = a; index[q + 1] = a + W; index[q + 2] = a + 1; index[q + 3] = a + 1; index[q + 4] = a + W; index[q + 5] = a + W + 1; q += 6; }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));

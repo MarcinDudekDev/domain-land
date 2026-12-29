@@ -29,21 +29,36 @@ export const BIOMES = {
   heath: { base: 0.8, hill: 0.9, ridge: 0.5, tree: 0.15, pine: 0.6, a: '#85855a', b: '#94775c' },
 };
 
+const DX8 = [-1, 0, 1, -1, 1, -1, 0, 1], DY8 = [-1, -1, -1, 0, 0, 1, 1, 1], STEP8 = [Math.SQRT2, 1, Math.SQRT2, 1, 1, Math.SQRT2, 1, Math.SQRT2];
 function dijkstra(cost, w, h, from, done, [x0, y0, x1, y1] = [0, 0, w - 1, h - 1]) { // the last one: the part of the grid it may use
-  const dist = new Float32Array(w * h).fill(Infinity), back = new Int32Array(w * h).fill(-1), heap = [[0, from]];
-  dist[from] = 0;
-  const push = (n) => { let i = heap.push(n) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= n[0]) break; heap[i] = heap[p]; i = p; } heap[i] = n; };
-  const pop = () => { const top = heap[0], n = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= n[0]) break; heap[i] = heap[c]; i = c; } heap[i] = n; } return top; };
-  while (heap.length) {
-    const [d, c] = pop();
+  const dist = new Float32Array(w * h).fill(Infinity), back = new Int32Array(w * h).fill(-1), size = (x1 - x0 + 1) * (y1 - y0 + 1) * 8 + 2, heapD = new Float64Array(size), heapN = new Int32Array(size);
+  let heapSize = 1; heapD[0] = 0; heapN[0] = from; dist[from] = 0;
+  while (heapSize) {
+    const d = heapD[0], c = heapN[0], tailD = heapD[--heapSize], tailN = heapN[heapSize];
+    if (heapSize) {
+      let i = 0;
+      for (;;) {
+        let child = i * 2 + 1;
+        if (child >= heapSize) break;
+        if (child + 1 < heapSize && heapD[child + 1] < heapD[child]) child++;
+        if (heapD[child] >= tailD) break;
+        heapD[i] = heapD[child]; heapN[i] = heapN[child]; i = child;
+      }
+      heapD[i] = tailD; heapN[i] = tailN;
+    }
     if (d > dist[c]) continue;
     if (done(c)) { const path = []; for (let k = c; k >= 0; k = back[k]) path.push(k); return path.reverse(); }
     const x = c % w, y = (c / w) | 0;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const nx = x + dx, ny = y + dy;
-      if ((!dx && !dy) || nx < x0 || ny < y0 || nx > x1 || ny > y1) continue;
-      const n = ny * w + nx, nd = d + cost[n] * hypot(dx, dy);
-      if (nd < dist[n]) { dist[n] = nd; back[n] = c; push([nd, n]); }
+    for (let q = 0; q < 8; q++) {
+      const nx = x + DX8[q], ny = y + DY8[q];
+      if (nx < x0 || ny < y0 || nx > x1 || ny > y1) continue;
+      const n = ny * w + nx, nd = d + cost[n] * STEP8[q];
+      if (nd < dist[n]) {
+        dist[n] = nd; back[n] = c;
+        let i = heapSize++;
+        while (i) { const p = (i - 1) >> 1; if (heapD[p] <= nd) break; heapD[i] = heapD[p]; heapN[i] = heapN[p]; i = p; }
+        heapD[i] = nd; heapN[i] = n;
+      }
     }
   }
   return [];
@@ -62,20 +77,22 @@ export function makeLand(domains, measure) {
   const sea = (x, z) => abs(x) < -X0 - 1 && abs(z) < -Z0 - 1 && coastAt(x, z) < 0;
   const open = sites.some((s) => s.landmark === 'harbour') ? new Set(pts.filter(([x, z]) => coastAt(x, z) < 1 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => [1.6, 3, 4.5].every((r) => sea(x + dx * r, z + dz * r))))) : new Set(); // shore with open sea in front
   const world2 = (n) => n * step * step; // cells to square map units
+  const openAt = new Uint8Array(pts.length), sx = new Float64Array(sites.length), sz = new Float64Array(sites.length), sr = new Float64Array(sites.length), sum = new Float64Array(sites.length * 4);
+  pts.forEach((p, i) => { openAt[i] = open.has(p) ? 1 : 0; });
 
   for (let round = 0; round < 140; round++) { // grow or shrink each region until its area is right
-    const sum = sites.map(() => [0, 0, 0, 0]);
-    for (const p of pts) {
-      const [x, z] = p;
+    sites.forEach((s, i) => { sx[i] = s.x; sz[i] = s.z; sr[i] = s.r; }); sum.fill(0);
+    for (let p = 0; p < pts.length; p++) {
+      const x = pts[p][0], z = pts[p][1];
       let best = Infinity, who = 0;
-      for (let i = 0; i < sites.length; i++) { const s = sites[i], d = (x - s.x) ** 2 + (z - s.z) ** 2 - s.r; if (d < best) { best = d; who = i; } }
-      sum[who][0]++; sum[who][1] += x; sum[who][2] += z; if (open.has(p)) sum[who][3]++;
+      for (let i = 0; i < sites.length; i++) { const d = (x - sx[i]) ** 2 + (z - sz[i]) ** 2 - sr[i]; if (d < best) { best = d; who = i; } }
+      const q = who * 4; sum[q]++; sum[q + 1] += x; sum[q + 2] += z; if (openAt[p]) sum[q + 3]++;
     }
     sites.forEach((s, i) => {
-      const [n, sx, sz] = sum[i], want = (s.share / total) * pts.length;
+      const q = i * 4, n = sum[q], want = (s.share / total) * pts.length;
       s.r += (want - n) * step * step * 0.22;
-      let mx = n && sx / n, mz = n && sz / n;
-      if (s.landmark === 'harbour' && open.size && sum[i][3] < 6) { // a harbour that lost its shore heads back to the sea
+      let mx = n && sum[q + 1] / n, mz = n && sum[q + 2] / n;
+      if (s.landmark === 'harbour' && open.size && sum[q + 3] < 6) { // a harbour that lost its shore heads back to the sea
         let best = Infinity;
         for (const [x, z] of open) { const d = (x - s.x) ** 2 + (z - s.z) ** 2; if (d < best) { best = d; mx = x; mz = z; } }
       }
@@ -114,22 +131,31 @@ export function makeLand(domains, measure) {
     }
     return list;
   };
+  const nearI = new Uint16Array(4), nearB = new Float64Array(4), nearId = new Uint16Array(sites.length), nearD = new Float64Array(sites.length);
   const near = (x, z) => { // nearest regions with the distance to their shared border
-    const wx = x + (fbm(x * 0.28, z * 0.28) - 0.5) * 3.4, wz = z + (fbm(x * 0.28 + 50, z * 0.28) - 0.5) * 3.4;
-    const all = around(wx, wz).map((i) => ({ i, d: (wx - sites[i].x) ** 2 + (wz - sites[i].z) ** 2 - sites[i].r })).sort((a, b) => a.d - b.d);
-    const a = sites[all[0].i];
-    return all.slice(0, 4).map(({ i, d }, k) => ({ i, b: k ? (d - all[0].d) / (2 * max(0.5, hypot(sites[i].x - a.x, sites[i].z - a.z))) : 0 }));
+    const wx = x + (fbm(x * 0.28, z * 0.28) - 0.5) * 3.4, wz = z + (fbm(x * 0.28 + 50, z * 0.28) - 0.5) * 3.4, list = around(wx, wz), len = list.length;
+    for (let q = 0; q < len; q++) { const i = list[q]; nearId[q] = i; nearD[q] = (wx - sites[i].x) ** 2 + (wz - sites[i].z) ** 2 - sites[i].r; }
+    for (let q = 1; q < len; q++) {
+      const i = nearId[q], d = nearD[q];
+      let p = q - 1;
+      for (; p >= 0 && nearD[p] > d; p--) { nearId[p + 1] = nearId[p]; nearD[p + 1] = nearD[p]; }
+      nearId[p + 1] = i; nearD[p + 1] = d;
+    }
+    const a = sites[nearId[0]], count = min(4, len);
+    for (let q = 0; q < count; q++) { const i = nearId[q]; nearI[q] = i; nearB[q] = q ? (nearD[q] - nearD[0]) / (2 * max(0.5, hypot(sites[i].x - a.x, sites[i].z - a.z))) : 0; }
+    return count;
   };
-  const relief = (x, z, near4) => {
+  const relief = (x, z, count) => {
     let h = 0, t = 0;
     const roll = fbm(x * 0.2, z * 0.2) - 0.35, rock = (1 - abs(2 * fbm(x * 0.24 + 9, z * 0.24, 5) - 1)) ** 3;
-    for (const { i, b } of near4) { const w = 1 - smooth(0, 2.6, b), m = BIOMES[sites[i].biome]; if (w) { h += w * (m.base + m.hill * roll + m.ridge * rock); t += w; } }
+    for (let q = 0; q < count; q++) { const i = nearI[q], w = 1 - smooth(0, 2.6, nearB[q]), m = BIOMES[sites[i].biome]; if (w) { h += w * (m.base + m.hill * roll + m.ridge * rock); t += w; } }
     return h / t;
   };
   for (let j = 0, k = 0; j < H; j++) for (let i = 0; i < W; i++, k++) {
-    const x = X0 + i * CELL, z = Z0 + j * CELL, n = near(x, z), c = coastAt(x, z);
-    owner[k] = n[0].i; edge[k] = n[1]?.b ?? 9; shore[k] = c; n.forEach(({ i: s, b }, q) => { mixes.site[k * 4 + q] = s; mixes.edge[k * 4 + q] = b; });
-    height[k] = c < 0 ? max(-2.4, c * 0.34) - 0.05 : smooth(0, 3.2, c) * relief(x, z, n) + 0.05;
+    const x = X0 + i * CELL, z = Z0 + j * CELL, count = near(x, z), c = coastAt(x, z);
+    owner[k] = nearI[0]; edge[k] = count > 1 ? nearB[1] : 9; shore[k] = c;
+    for (let q = 0; q < count; q++) { mixes.site[k * 4 + q] = nearI[q]; mixes.edge[k * 4 + q] = nearB[q]; }
+    height[k] = c < 0 ? max(-2.4, c * 0.34) - 0.05 : smooth(0, 3.2, c) * relief(x, z, count) + 0.05;
   }
   const at = (field, x, z) => field[clamp(Math.round((z - Z0) / CELL), 0, H - 1) * W + clamp(Math.round((x - X0) / CELL), 0, W - 1)];
 
