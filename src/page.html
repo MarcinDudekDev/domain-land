@@ -11,10 +11,10 @@ html:not([data-ready]) :is(#stage, .panel) { visibility: hidden; } #wait { posit
 #labels button { position: absolute; inset-block-start: 0; left: 0; padding: 2px 8px 3px; white-space: nowrap; font-size: 14px; font-weight: 700; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 3px; pointer-events: auto; }
 #labels button:hover, #labels .on { border-color: #d9b26a; }
 #labels small { margin-inline-start: 7px; font-size: 12px; font-weight: 600; color: var(--soft); font-variant-numeric: tabular-nums; }
-.panel { position: fixed; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 6px 24px rgb(0 0 0 / .35); }
+.panel { position: fixed; z-index: 1; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 6px 24px rgb(0 0 0 / .35); }
 h1 { padding: 4px 14px 7px; margin: 0; inset-block-start: 16px; inset-inline-start: 22px; font-size: clamp(24px, 2.6vw, 38px); line-height: 1.1; color: var(--ink); pointer-events: none; }
 :focus-visible { outline: 2px solid #5b9bff; outline-offset: 2px; }
-nav { inset-block-end: 16px; inset-inline: 0; margin-inline: auto; inline-size: max-content; max-inline-size: calc(100vw - 16px); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; padding: 7px 14px; font-size: 15px; }
+nav { z-index: 2; inset-block-end: 16px; inset-inline: 0; margin-inline: auto; inline-size: max-content; max-inline-size: calc(100vw - 16px); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; padding: 7px 14px; font-size: 15px; }
 nav > div { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; } nav b { font-weight: 600; color: var(--soft); margin-inline-end: 4px; } nav button { padding: 5px 10px; border-radius: 3px; border: 1px solid transparent; } nav button:hover { border-color: var(--line); }
 #move button { min-inline-size: 32px; min-block-size: 32px; padding: 3px 6px; }
 nav :is([aria-pressed="true"]:not(#names), [aria-expanded="true"]) { background: #6d5230; color: #fff8e8; } #names[aria-pressed="false"] { text-decoration: line-through; }
@@ -28,19 +28,19 @@ nav :is([aria-pressed="true"]:not(#names), [aria-expanded="true"]) { background:
 .visit { display: block; padding: 8px; text-align: center; text-decoration: none; font-weight: 700; background: #6d5230; color: #fff8e8; border-radius: 3px; } .close { inline-size: 32px; block-size: 32px; font-size: 22px; } #close { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; }
 #legend { inset-block-end: 80px; inset-inline-start: 20px; inline-size: min(360px, calc(100vw - 24px)); max-block-size: calc(100dvh - 170px); overflow-y: auto; padding: 0 18px 14px; font-size: 15px; line-height: 1.35; } #legend[hidden] { display: none; }
 #legend header { position: sticky; inset-block-start: 0; display: flex; align-items: center; justify-content: space-between; margin-inline-end: -10px; padding-block: 8px 4px; background: #141110; } #legend h2 { margin: 0; font-size: 21px; } #legend dl, #legend dd, #legend p { margin: 0; } #legend dt { margin-block-start: 8px; font-weight: 700; } #legend dd { color: #cfc0a0; } #legend p { margin-block-start: 10px; padding-block-start: 8px; border-block-start: 1px solid var(--line); color: var(--soft); }
-@media (max-height: 559px) { /* a phone held sideways, a very low window */
-  h1 { inset-block-start: 8px; inset-inline-start: 8px; font-size: 20px; } [data-card] :is(h1, nav) { display: none; } nav { inset-block-end: 8px; padding: 4px 8px; column-gap: 8px; } nav button { padding-inline: 6px; } #move button { min-inline-size: 28px; }
-  #journal { inset-block-start: 8px; inset-inline-end: 8px; max-block-size: calc(100dvh - 16px); overflow-y: auto; } #journal:not([open]) { inline-size: auto; } #journal[open] { z-index: 1; }
+@media (max-height: 559px) and (orientation: landscape), (max-height: 359px) { /* a phone held sideways, a very low window */
+  h1 { inset-block-start: 8px; inset-inline-start: 8px; font-size: 20px; } [data-card] :is(h1, nav) { display: none; } nav { inset-block-end: 8px; padding: 4px 8px; column-gap: 8px; } nav button { padding-inline: 6px; } #move button { min-inline-size: 28px; } #sizes.single { display: none; } /* one number is no choice, and the room is needed */
+  #journal { inset-block-start: 8px; inset-inline-end: 8px; max-block-size: calc(100dvh - 16px); overflow-y: auto; } #journal:not([open]) { inline-size: auto; } #journal[open] { z-index: 3; }
   #card { inset-block-end: 8px; inset-inline-start: 8px; max-block-size: calc(100dvh - 16px); overflow-y: auto; padding: 10px 14px; } #c-facts { gap: 2px; }
   #legend { inset-block-end: 8px; inset-inline-start: 8px; max-block-size: calc(100dvh - 16px); }
 }
-@media (max-width: 759px) and (min-height: 560px) {
+@media (max-width: 759px) and (min-height: 560px), (max-width: 759px) and (min-height: 360px) and (orientation: portrait) { /* a phone, also when the page around the map takes part of its height */
   h1 { inset-inline-start: 8px; inset-block-start: 8px; padding: 6px 12px 8px; font-size: clamp(17px, 5.6vw, 22px); }
   #journal { inset-inline-end: 8px; inset-block-start: 8px; inline-size: auto; padding: 0 4px; } #journal summary { padding-block: 10px; line-height: 24px; }
-  #journal[open] { inset-inline-start: 8px; max-block-size: calc(100dvh - 160px); overflow-y: auto; z-index: 1; background: #141110; } #journal li button { padding-block: 9px; }
-  nav { inset-block-end: 8px; inline-size: auto; inset-inline: 8px; max-inline-size: none; justify-content: space-between; gap: 2px 8px; padding: 6px; font-size: 14px; } nav > div { flex: 1 1 auto; } #find { flex: 1 0 100%; } #find input { inline-size: 100%; min-block-size: 40px; font-size: 16px; } nav b { flex-basis: 100%; margin: 0 8px; } nav button { flex: 1; padding: 0 8px; min-block-size: 40px; }
+  #journal[open] { inset-inline-start: 8px; max-block-size: calc(100dvh - 160px); overflow-y: auto; z-index: 3; background: #141110; } #journal li button { padding-block: 9px; }
+  nav { inset-block-end: 8px; inline-size: auto; inset-inline: 8px; max-inline-size: none; justify-content: space-between; gap: 2px 8px; padding: 6px; font-size: 14px; } nav > div { flex: 1 1 auto; } #find { flex: 1 0 100%; } #find input { inline-size: 100%; min-block-size: 40px; font-size: 16px; } #sizes.single { display: none; } nav b { flex-basis: 100%; margin: 0 8px; } nav button { flex: 1; padding: 0 8px; min-block-size: 40px; }
   #labels button { padding: 2px 6px 3px; font-size: 13px; }
-  [data-card] nav { display: none; } #card { inset-inline: 8px; inset-block-end: 8px; inline-size: auto; padding: 12px 14px 14px; }
+  [data-card] nav { display: none; } #card { inset-inline: 8px; inset-block-end: 8px; inline-size: auto; max-block-size: calc(100dvh - 16px); overflow-y: auto; padding: 12px 14px 14px; }
   #legend { inset-inline: 8px; inset-block-end: 8px; inline-size: auto; max-block-size: calc(100dvh - 76px); padding-inline: 14px; }
   #c-facts { grid-template-columns: 1fr 1fr; gap: 8px 16px; font-size: 15px; } #c-facts div { flex-direction: column; justify-content: flex-start; } #c-facts dd { text-align: start; } .visit { padding: 11px; } .close { inline-size: 44px; block-size: 44px; } #close { inset-block-start: 2px; inset-inline-end: 2px; }
 }
@@ -48,11 +48,13 @@ nav :is([aria-pressed="true"]:not(#names), [aria-expanded="true"]) { background:
 </head>
 <body>
 <main>
-<p id="wait" role="status"></p><div id="stage"><div id="labels"></div></div><h1 id="title" class="panel" data-t="title"></h1>
+<p id="wait" role="status"></p><h1 id="title" class="panel" data-t="title"></h1>
+<nav class="panel"><form id="find" role="search" hidden><input id="find-name" type="search" list="find-all" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"><datalist id="find-all"></datalist></form><div id="sizes" role="group" aria-labelledby="size"><b id="size" data-t="size"></b></div><div><button id="whole" type="button" data-t="whole"></button><button id="names" type="button" aria-pressed="true" data-t="names"></button><button id="key" type="button" aria-expanded="false" aria-controls="legend" data-t="legend"></button></div><div id="move" role="group"></div></nav>
 <details id="journal" class="panel" open><summary data-t="journal"></summary><h2 id="since"></h2><ul id="changes"></ul><p id="quiet"></p><h2 data-t="now"></h2><ul id="events"></ul><p id="asof"></p><p id="demo" data-t="demo" hidden></p><p id="rated" hidden></p><p id="fog"></p></details>
 <section id="card" class="panel" aria-labelledby="c-name" hidden><button id="close" class="close" type="button">×</button><h2 id="c-name"></h2><dl id="c-facts"></dl><a id="c-link" class="visit" target="_blank" rel="noopener" data-t="visit"></a></section>
 <section id="legend" class="panel" aria-labelledby="l-name" hidden><header><h2 id="l-name" data-t="legend"></h2><button id="l-close" class="close" type="button">×</button></header><dl id="l-rows"></dl><p data-t="lRest"></p></section>
-<nav class="panel"><form id="find" role="search" hidden><input id="find-name" type="search" list="find-all" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"><datalist id="find-all"></datalist></form><div id="sizes" role="group" aria-labelledby="size"><b id="size" data-t="size"></b></div><div><button id="whole" type="button" data-t="whole"></button><button id="names" type="button" aria-pressed="true" data-t="names"></button><button id="key" type="button" aria-expanded="false" aria-controls="legend" data-t="legend"></button></div><div id="move" role="group"></div></nav>
+<!-- Last, so that the keyboard reaches the buttons before up to 300 names. Panels lie above it by z-index. -->
+<div id="stage"><div id="labels"></div></div>
 </main>
 <script src="map-data.js"></script>
 <script type="module">/*BUNDLE*/</script>

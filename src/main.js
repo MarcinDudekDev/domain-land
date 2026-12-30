@@ -29,7 +29,7 @@ camera.position.copy(HOME).add(EYE); camera.lookAt(HOME);
 const controls = new MapControls(camera, $('stage'));
 Object.assign(controls, { enableRotate: false, enableDamping: !calm, minZoom: 0.9, maxZoom: 9 * scale, zoomToCursor: true, maxTargetRadius: 42 * scale }); controls.target.copy(HOME);
 let flight = null, chosen = null, names = true, touched = false, unit = 1; // unit: map units per CSS pixel at zoom 1
-const tall = matchMedia('(max-width: 759px) and (min-height: 560px)'), low = matchMedia('(max-height: 559px)'), phone = () => tall.matches, tight = () => phone() || low.matches || innerWidth < 1000; // same limits as in page.html
+const tall = matchMedia('(max-width: 759px) and (min-height: 560px), (max-width: 759px) and (min-height: 360px) and (orientation: portrait)'), low = matchMedia('(max-height: 559px) and (orientation: landscape), (max-height: 359px)'), phone = () => tall.matches, tight = () => phone() || low.matches || innerWidth < 1000; // same limits as in page.html
 controls.addEventListener('start', () => { flight = null; touched = true; wake(); });
 controls.addEventListener('change', () => { moved = true; wake(); });
 const fly = (to, zoom) => { flight = { to: to.clone(), zoom }; wake(); };
@@ -40,6 +40,7 @@ document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.da
 const radio = (box, keys, now, pick) => keys.forEach((k) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t(k) }); b.setAttribute('aria-pressed', k === now); b.onclick = () => { box.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', o === b)); pick(k); }; box.append(b); });
 radio($('sizes'), usable, by, (k) => { query.set('by', k); location.search = query; }); // the land is rebuilt from the other number
 const equal = !known.length; if (equal) $('sizes').remove(); // no number at all: equal plots, nothing to choose
+$('sizes').classList.toggle('single', usable.length === 1);
 const ranking = data.ranking ?? null; // {release, domains}: the Common Crawl ranking the places come from
 const some = (k) => domains.some((e) => e[k] !== null), shows = { lSize: true, lMark: true, lHouse: some('pages'), lTree: some('age'), lFire: some('left'), lStorm: some('ttfb'), lFog: land.sites.some((s) => !s.known) }; // the legend explains only what this map can show
 for (const k of Object.keys(shows).filter((k) => shows[k])) $('l-rows').append(Object.assign(document.createElement('dt'), { textContent: t(k) }), Object.assign(document.createElement('dd'), { textContent: t(k !== 'lSize' ? `${k}Is` : equal ? 'lSizeSame' : by === 'power' ? 'lSizePower' : 'lSizeIs', ranking ? { n: ranking.domains.toLocaleString(locale), r: ranking.release } : {}) }));
@@ -73,12 +74,14 @@ const years = new Intl.NumberFormat(locale, { style: 'unit', unit: 'year', unitD
 const urgent = (e) => Number(e.left !== null && e.left <= 30); // its name is never the one to hide
 const labels = land.sites.map((s) => { const el = Object.assign(document.createElement('button'), { type: 'button', textContent: s.e.n }); el.onclick = (e) => { if (!e.detail) select(s); }; const v = MEASURES[by](s.e); if (v && by !== 'power') el.append(' ', Object.assign(document.createElement('small'), { textContent: amount(v) })); $('labels').append(el); return { s, el, v: v ?? -1 }; }).sort((a, b) => urgent(b.s.e) - urgent(a.s.e) || b.v - a.v);
 let opener = null;
+const onScreen = (el) => !!el && el !== document.body && el.checkVisibility({ visibilityProperty: true }), resting = () => ($('journal').hidden ? $('whole') : $('journal').firstElementChild); // where the keyboard waits when what it was on is gone
 function select(s) {
   const inside = $('card').contains(document.activeElement);
   if (s && !inside) opener = document.activeElement;
-  if (!s && inside) (opener?.checkVisibility({ visibilityProperty: true }) && opener !== document.body ? opener : $('journal').firstElementChild).focus({ preventScroll: true }); // hand the keyboard back
   if (s) legend(false); if (s && tight()) $('journal').open = false;
-  if (s !== chosen) world.mark(s); chosen = s; $('card').hidden = !s; document.documentElement.toggleAttribute('data-card', !!s); moved = true; wake(); if (!s) return;
+  if (s !== chosen) world.mark(s); chosen = s; $('card').hidden = !s; document.documentElement.toggleAttribute('data-card', !!s); moved = true; wake();
+  if (!s && inside) (onScreen(opener) ? opener : resting()).focus({ preventScroll: true }); // hand the keyboard back, once the bottom bar is there again
+  if (!s) return;
   const e = s.e, num = (v) => (v === null || v === undefined ? t('none') : v.toLocaleString(locale)), c = change(e);
   $('c-name').textContent = e.n; $('c-link').href = `https://${e.d}`;
   const facts = [...(tracked ? [['month', num(e.visitors) + (c === null ? '' : ` (${c > 0 ? '+' : '−'}${Math.abs(c)}%)`)], ['prev', num(e.before)]] : []), ...(e.pages === null ? [] : [['pages', num(e.pages)]]), ...(e.ttfb === null ? [] : [['resp', t('ms', { n: e.ttfb })]]), ...(e.rating === null ? [] : [['dr', num(e.rating)]]), ...(ranking ? [['place', e.place === null ? t(e.looked ? 'unranked' : 'unlooked') : t('placeOf', { n: num(e.place), all: num(ranking.domains) })]] : []), ...(e.created ? [['created', date(e.created)]] : []), ...(e.expires ? [['expires', date(e.expires)]] : []), ['land', t(s.landmark) + (e.why.length && s.landmark === e.land ? ` (${e.why.join(', ')})` : '')], ...(equal ? [] : [['area', `${(s.area * 100).toLocaleString(locale, { maximumFractionDigits: 1 })}%`]])];
@@ -155,7 +158,9 @@ function drawLabels() {
   for (const l of [...labels].sort((a, b) => (b.s === chosen) - (a.s === chosen))) {
     v.set(l.s.x, l.s.y - 0.1, l.s.z + 1.5).project(camera); let x = (v.x + 1) / 2 * innerWidth; const y = (1 - v.y) / 2 * innerHeight;
     l.shown = false; const inside = x > 0 && x < innerWidth; if (inside) x = THREE.MathUtils.clamp(x, l.w / 2 + 4, innerWidth - l.w / 2 - 4); // keep names of visible places on screen
-    if (names && x > -20 && x < innerWidth + 20) for (const [dx, dy] of SPOTS) { const b = [x + dx * l.w / 2 - l.w / 2 - 2, y + dy - l.h / 2, x + dx * l.w / 2 + l.w / 2 + 2, y + dy + l.h / 2]; if (inside && (b[0] < 0 || b[2] > innerWidth)) continue; if (taken.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue; taken.push(b); l.shown = true; l.el.style.transform = `translate(${x + dx * l.w / 2}px,${y + dy}px) translate(-50%,-50%)`; break; }
+    if (names && x > -20 && x < innerWidth + 20) for (const [dx, dy] of SPOTS) { const b = [x + dx * l.w / 2 - l.w / 2 - 2, y + dy - l.h / 2, x + dx * l.w / 2 + l.w / 2 + 2, y + dy + l.h / 2]; if (b[0] < 0 || b[2] > innerWidth || b[1] < 0 || b[3] > innerHeight) continue; // the keyboard must never reach a name that is not on screen
+      if (taken.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue; taken.push(b); l.shown = true; l.el.style.transform = `translate(${x + dx * l.w / 2}px,${y + dy}px) translate(-50%,-50%)`; break; }
+    if (!l.shown && l.el === document.activeElement) resting().focus({ preventScroll: true });
     l.el.style.visibility = l.shown ? 'visible' : 'hidden'; l.el.classList.toggle('on', l.s === chosen);
   }
 }
