@@ -40,7 +40,7 @@ document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.da
 const radio = (box, keys, now, pick) => keys.forEach((k) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t(k) }); b.setAttribute('aria-pressed', k === now); b.onclick = () => { box.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', o === b)); pick(k); }; box.append(b); });
 radio($('sizes'), usable, by, (k) => { query.set('by', k); location.search = query; }); // the land is rebuilt from the other number
 const equal = !known.length; if (equal) $('sizes').remove(); // no number at all: equal plots, nothing to choose
-$('sizes').classList.toggle('single', usable.length === 1);
+else $('sizes').classList.toggle('single', usable.length === 1);
 const ranking = data.ranking ?? null; // {release, domains}: the Common Crawl ranking the places come from
 const some = (k) => domains.some((e) => e[k] !== null), shows = { lSize: true, lMark: true, lHouse: some('pages'), lTree: some('age'), lFire: some('left'), lStorm: some('ttfb'), lFog: land.sites.some((s) => !s.known) }; // the legend explains only what this map can show
 for (const k of Object.keys(shows).filter((k) => shows[k])) $('l-rows').append(Object.assign(document.createElement('dt'), { textContent: t(k) }), Object.assign(document.createElement('dd'), { textContent: t(k !== 'lSize' ? `${k}Is` : equal ? 'lSizeSame' : by === 'power' ? 'lSizePower' : 'lSizeIs', ranking ? { n: ranking.domains.toLocaleString(locale), r: ranking.release } : {}) }));
