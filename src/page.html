@@ -31,7 +31,7 @@ nav :is([aria-pressed="true"]:not(#names), [aria-expanded="true"]) { background:
 @media (max-height: 559px) and (orientation: landscape), (max-height: 359px) { /* a phone held sideways, a very low window */
   h1 { inset-block-start: 8px; inset-inline-start: 8px; font-size: 20px; } [data-card] :is(h1, nav) { display: none; } nav { inset-block-end: 8px; padding: 4px 8px; column-gap: 8px; } nav button { padding-inline: 6px; } #move button { min-inline-size: 28px; } #sizes.single { display: none; } /* one number is no choice, and the room is needed */
   #journal { inset-block-start: 8px; inset-inline-end: 8px; max-block-size: calc(100dvh - 16px); overflow-y: auto; } #journal:not([open]) { inline-size: auto; } #journal[open] { z-index: 3; }
-  #card { inset-block-end: 8px; inset-inline-start: 8px; max-block-size: calc(100dvh - 16px); overflow-y: auto; padding: 10px 14px; } #c-facts { gap: 2px; }
+  #card { inset-block-end: 8px; inset-inline-start: 8px; max-block-size: calc(100dvh - 16px); overflow-y: auto; padding: 10px 14px; } #c-facts { gap: 2px; } .visit { position: sticky; inset-block-end: 0; } /* whole, also when the facts have to scroll */
   #legend { inset-block-end: 8px; inset-inline-start: 8px; max-block-size: calc(100dvh - 16px); }
 }
 @media (max-width: 759px) and (min-height: 560px), (max-width: 759px) and (min-height: 360px) and (orientation: portrait) { /* a phone, also when the page around the map takes part of its height */
